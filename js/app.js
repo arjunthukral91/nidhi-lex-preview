@@ -670,6 +670,15 @@
   // ================= Fault lines: interactive findings explorer =================
   const FEEDBACK_REPO = "arjunthukral91/nidhi-lex-preview";
   const SEV = { high: { label: "High", icon: "!", col: "var(--critical)" }, medium: { label: "Medium", icon: "▲", col: "var(--serious)" }, low: { label: "Low", icon: "•", col: "var(--warning)" } };
+  const METHODS = {
+    xref_check: { label: "Cross-reference check", tech: "Akoma Ntoso", what: "Every \"paragraph 23\" or \"section 143 of the Code\" in the text is a link in the Akoma Ntoso. Links that lead nowhere, or to the wrong provision, are flagged." },
+    text_scan: { label: "Text scan", tech: "Akoma Ntoso", what: "The structured text of all eight instruments is searched for hard-coded amounts, dates, blanks and names of repealed instruments." },
+    catala_formalisation: { label: "Writing the rule as code", tech: "Catala", what: "Catala will not run until every case has an answer. A month the Table does not cover, or a rate the text never states, stops the code and becomes a finding." },
+    engine_computation: { label: "Computing both readings", tech: "Rules engine", what: "Where the text can be read two ways, both are run for the same member and the difference in rupees is measured." },
+    case_law: { label: "Judgments", tech: "Case law", what: "Courts disagreeing with each other, or with the current text of a Scheme." },
+    reading: { label: "Expert reading", tech: "Review", what: "Notifications and circulars read against the Schemes they implement." },
+    data_check: { label: "Data check", tech: "Sources", what: "Inconsistencies in the official sources themselves, such as dates or missing provisions." },
+  };
   const FL_COLS = [
     { k: "court", label: "Courts" }, { k: "old", label: "1952 Act & old Schemes" }, { k: "coss", label: "Code 2020" },
     { k: "epf26", label: "EPF Scheme 2026" }, { k: "eps26", label: "EPS 2026" }, { k: "edli26", label: "EDLI 2026" },
@@ -696,7 +705,7 @@
 
   routes.findings = function (id) {
     const F = M.conflicts.slice().sort((a, b) => ["high", "medium", "low"].indexOf(a.severity) - ["high", "medium", "low"].indexOf(b.severity));
-    const st = { sev: "", type: "", status: "" };
+    const st = { sev: "", type: "", status: "", method: "" };
     let cur = id && CONF[id] ? id : F[0].id;
     const types = [...new Set(F.map((c) => c.type))];
     const count = (s) => F.filter((c) => c.severity === s).length;
@@ -709,6 +718,7 @@
           <div class="seg" id="f-sev"><button data-v="" class="on">All <b>${F.length}</b></button>${["high", "medium", "low"].map((s) => `<button data-v="${s}"><span class="sevdot" style="background:${SEV[s].col}">${SEV[s].icon}</span>${SEV[s].label} <b>${count(s)}</b></button>`).join("")}</div>
           <div class="seg" id="f-status"><button data-v="" class="on">Any status</button><button data-v="confirmed">Confirmed <b>${F.filter((c) => c.status === "confirmed").length}</b></button><button data-v="suspected">Suspected <b>${F.filter((c) => c.status === "suspected").length}</b></button></div>
           <select id="f-type" aria-label="Type"><option value="">All types</option>${types.map((t) => `<option value="${t}">${t.replace(/_/g, " ")}</option>`).join("")}</select>
+          <select id="f-method" aria-label="How found"><option value="">Any method</option>${Object.entries(METHODS).map(([k, m]) => `<option value="${k}">${m.label} (${F.filter((c) => (c.found_by || []).includes(k)).length})</option>`).join("")}</select>
           <a class="fb-btn" target="_blank" rel="noopener" href="${feedbackUrl(null)}">Give general feedback ↗</a>
         </div>
       </header>
@@ -718,13 +728,14 @@
       </div>
       <p class="small muted" style="margin-top:10px">The full register, with filters and the type × severity matrix, is on <a href="#/conflicts">Conflicts &amp; gaps</a>. "Suspected" findings were found during this build and await review.</p>`;
 
-    const visible = () => F.filter((c) => (!st.sev || c.severity === st.sev) && (!st.type || c.type === st.type) && (!st.status || c.status === st.status));
+    const visible = () => F.filter((c) => (!st.sev || c.severity === st.sev) && (!st.type || c.type === st.type) && (!st.status || c.status === st.status) && (!st.method || (c.found_by || []).includes(st.method)));
     const seg = (elId, key) => document.querySelectorAll(`#${elId} button`).forEach((b) => (b.onclick = () => {
       st[key] = b.dataset.v; document.querySelectorAll(`#${elId} button`).forEach((x) => x.classList.toggle("on", x === b));
       const v = visible(); if (v.length && !v.find((c) => c.id === cur)) cur = v[0].id; drawMap(); drawCase();
     }));
     seg("f-sev", "sev"); seg("f-status", "status");
     document.getElementById("f-type").onchange = (e) => { st.type = e.target.value; const v = visible(); if (v.length && !v.find((c) => c.id === cur)) cur = v[0].id; drawMap(); drawCase(); };
+    document.getElementById("f-method").onchange = (e) => { st.method = e.target.value; const v = visible(); if (v.length && !v.find((c) => c.id === cur)) cur = v[0].id; drawMap(); drawCase(); };
 
     function drawMap() {
       const el = document.getElementById("flmap"), V = visible(), N = FL_COLS.length;
@@ -759,6 +770,7 @@
         <h2 class="cf-title">${esc(c.title)}</h2>
         <div class="cf-cuts">Cuts across: ${layers.map((l) => `<span class="cut">${esc(l)}</span>`).join('<span class="crack">⚡</span>')}</div>
         <p class="cf-stmt">${esc(c.statement)}</p>
+        ${(c.found_by || []).length ? `<section class="howfound"><div class="st-h">How it was found</div>${c.found_by.map((k) => METHODS[k] ? `<div class="hf"><span class="hf-tech">${esc(METHODS[k].tech)}</span><b>${esc(METHODS[k].label)}.</b> ${esc(METHODS[k].what)}</div>` : "").join("")}</section>` : ""}
         ${S ? `<section class="stakes"><div class="st-h">What is at stake</div><div class="st-read" id="streads"></div>
             <label class="st-x"><span>${esc(S.x)}: <b id="stxv"></b></span><input type="range" id="stx" min="${S.min}" max="${S.max}" step="${S.step}" value="${S.v}"></label>
             <div id="stchart"></div><div class="small muted">Computed live by the rules engine (the same rules the Catala tests check). <a href="#/calc/${c.engine.scope}?conf=${c.id}">Open in the calculator →</a></div></section>` : ""}
@@ -1086,13 +1098,49 @@
       <table><tr><th>Id</th><th>Title</th><th>Authority</th><th>SHA-256</th></tr>${M.sources.map((s) => `<tr id="src-${esc(s.id)}"><td class="mono small">${esc(s.id)}</td><td><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a><div class="small muted">${esc(s.publisher || "")} · fetched ${esc(s.fetched || "")} · ${esc(s.file)}</div></td><td>${chip(s.authority, s.authority === "primary" ? "ok" : s.authority === "secondary" ? "warn" : "info")}</td><td class="mono small" title="${esc(s.sha256 || "")}">${esc((s.sha256 || "").slice(0, 16))}…</td></tr>`).join("")}</table>`;
   };
   routes.source = function (id) { routes.sources(); setTimeout(() => { const r = document.getElementById("src-" + id); if (r) { r.scrollIntoView({ block: "center" }); r.style.background = "var(--accent-weak)"; } }, 50); };
+  function aboutWhy() {
+    const st = M.stats, F = M.conflicts, nProv = Object.keys(M.prov_head).length;
+    const xr = M.edges.filter((e) => e.rel === "refers_to").length, lin = M.edges.filter((e) => e.rel === "maps_to" && e.status === "curated").length;
+    const byM = Object.keys(METHODS).map((k) => [k, F.filter((c) => (c.found_by || []).includes(k)).length]).filter((x) => x[1]);
+    const themes = [...new Set(M.cases.flatMap((c) => c.themes || []))];
+    return `<section class="about-why">
+      <div class="w-kicker">In plain terms</div>
+      <h2 class="w-h2">What Nidhi-Lex is, and how it finds problems in the law</h2>
+      <div class="layers" style="margin:10px 0 16px">
+        <div class="layer l-text"><span class="lk">Law covered</span><b>${nProv}</b> provisions<br><span>8 instruments, 1952 to 2026; ${st.amendment_events} amendments traced</span></div>
+        <div class="layer l-link"><span class="lk">Connections</span><b>${xr + lin}</b> links<br><span>${xr} cross-references, ${lin} old → new mappings</span></div>
+        <div class="layer l-rule"><span class="lk">Interpretation</span><b>${M.cases.length}</b> judgments<br><span>${st.circulars.toLocaleString("en-IN")} EPFO circulars indexed, ${st.circulars_read} read in depth</span></div>
+        <div class="layer l-find"><span class="lk">Findings</span><b>${F.length}</b> fault lines<br><span>${F.filter((c) => c.severity === "high").length} high severity, ${F.filter((c) => c.status === "confirmed").length} confirmed by review</span></div>
+      </div>
+      <div class="grid g2">
+        <div class="card"><h3>What it covers</h3>
+          <p>The EPF &amp; MP Act 1952 with its three Schemes (EPF 1952, EPS 1995, EDLI 1976), the Code on Social Security 2020 that replaced them, and the three 2026 Schemes made under the Code. Around them sit the Gazette notifications that set ceilings and rates, the EPFO circulars that tell field offices how to apply them, and the judgments that interpret the key words: what counts as <i>wages</i>, who is an <i>employee</i>, how <i>international workers</i> are treated, and when <i>damages</i> are discretionary${themes.length ? ` (themes covered: ${esc(themes.slice(0, 8).join(", ").replace(/_/g, " "))})` : ""}.</p>
+          <p>Each provision has a page showing its text, what it amended, what replaced it, what refers to it, which judgments read it, and which circulars apply it.</p></div>
+        <div class="card"><h3>What a policy maker can do with it</h3><ul>
+          <li><b>Trace a rule</b> from the 1952 Act to the Code and the 2026 Schemes, and see what was dropped on the way.</li>
+          <li><b>See the knock-on effects</b> of a change: the network shows every provision that leans on a definition such as s.2(88) "wages".</li>
+          <li><b>Put a number on an ambiguity</b>: where the text can be read two ways, both readings are computed for the same member, in rupees.</li>
+          <li><b>Find where the law pulls against itself</b>, with the evidence and the question that needs a decision.</li></ul></div>
+      </div>
+      <div class="card"><h3>How the contradictions are found</h3>
+        <p>Machines flag, people decide. The law is turned into data first, so that checks a reviewer would never have time to do by hand can run over every clause on every build. Each finding records how it was found:</p>
+        <table class="small"><tr><th>Method</th><th>What it does</th><th class="num">Findings</th></tr>
+          ${byM.map(([k, n]) => `<tr><td><span class="hf-tech">${esc(METHODS[k].tech)}</span><b>${esc(METHODS[k].label)}</b></td><td>${esc(METHODS[k].what)}</td><td class="num">${n}</td></tr>`).join("")}</table>
+        <p class="small muted">A finding can come from more than one method, so the column adds up to more than ${F.length}.</p>
+        <p>Everything a machine flags is checked against the official text before it goes in the register, and it stays "suspected" until a reviewer confirms it. Checking catches errors. For example, the EDLI +20% clause first looked like a renumbering slip, but the 1976 text showed that the 2026 wording is a faithful carry-over, and the entry was corrected.</p></div>
+      <div class="card"><h3>Why Akoma Ntoso and Catala</h3>
+        <p><b>Akoma Ntoso</b> is the international standard (OASIS, used by the UN, the EU and several parliaments) for publishing legislation as data. Think of it as giving every clause a permanent address and a date stamp. "Paragraph 23 of the EPF Scheme 2026, as it stood on 1 July 2026" becomes something a computer can find, link to and compare, the way a spreadsheet cell can be referred to by its address. That is what makes the network, the amendment history and the cross-reference check possible.</p>
+        <p><b>Catala</b> is a language built with lawyers in France for tax and benefit rules. Think of it as a spreadsheet formula written beside the paragraph it implements, in the same order and with the same exceptions. Unlike a spreadsheet, it refuses to give an answer when the law leaves a case undecided, and that refusal is exactly how gaps surface. Its results are tested against worked examples computed by hand.</p>
+        <p><b>Lean</b> was considered and not made the backbone. It is a tool for proving mathematical statements, such as "this rounding is always correct". That is useful, but narrow: it says nothing about what a paragraph replaced, what it refers to, or what it costs a member. A small set of Lean proofs is kept as a background check on the arithmetic.</p></div>
+      <div class="card"><h3>Next phase</h3><ul>
+        <li><b>More judgments</b>, especially Supreme Court and High Court decisions on the core definitions (wages, employee, contractor's workers, international workers, damages and interest), and <b>conflicting decisions</b> between High Courts, each linked to the provision it reads.</li>
+        <li>Confirmation of the suspected findings by EPFO reviewers, and the gazetted texts of the notifications still marked "to verify".</li>
+        <li>More circulars read in depth and linked to the provisions they implement.</li></ul></div>
+    </section>`;
+  }
   routes.about = function () {
     $main.innerHTML = `<h1>Method &amp; limits</h1>
-      <div class="card about-why"><h3>What this project does, and why Akoma Ntoso and Catala</h3>
-        <p>Nidhi-Lex rebuilds the EPF &amp; MP Act 1952, its three Schemes, the Code on Social Security 2020 and the 2026 Schemes as linked, machine-readable law. Every provision, amendment, cross-reference, judgment and circular is connected, so administrators can trace where a rule came from, where it went, and where the new text contradicts itself or the old.</p>
-        <p><b>Akoma Ntoso</b> is the OASIS XML standard for legislation. It marks up each section and paragraph with a permanent identifier (for example <span class="mono">/akn/in/act/2020/36/~sec_143</span>), records every amendment as a dated modification, and turns "section 143 of the Code" into a link a computer can follow. The provision network on the overview is read directly from these files.</p>
-        <p><b>Catala</b> is a programming language designed with lawyers for tax and benefit rules. The code sits beside the statutory words it implements, paragraph by paragraph, and it handles the law's pattern of "general rule, except where…" directly. It runs, so a disputed reading becomes a switch whose effect in rupees can be computed and tested against hand-worked cases.</p>
-        <p><b>Lean</b>, a theorem prover, was not chosen as the backbone. It is built to prove mathematical properties, and that skill is narrow here: whether the EPF Scheme rounds a contribution correctly matters far less to an administrator than what a paragraph says, what it replaced and what it costs a member. A few Lean proofs remain in the repository as a background check on the arithmetic, but they do not drive this site.</p></div>
+      ${aboutWhy()}
       <div class="card"><h3>Three layers</h3><ul>
         <li><b>Akoma Ntoso 3.0</b> (OASIS LegalDocML) for text and structure. Every instrument is generated as <span class="mono">akn/&lt;id&gt;.xml</span> with FRBR identifiers, a lifecycle, and passive modifications (the amendment lineage). Each file is validated against the official schema on every build.</li>
         <li><b>Executable rules.</b> Python reference engine (<span class="mono">engine/py/ssrules.py</span>), a browser port (<span class="mono">engine/js/ssrules.js</span>) checked by a parity test, and a Catala literate specification (<span class="mono">catala/</span>) compiled in CI.</li>
