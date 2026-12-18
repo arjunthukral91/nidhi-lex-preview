@@ -1,12 +1,12 @@
-/* Nidhi-Lex hosted site: service worker (build 4af4c30843).
+/* Nidhi-Lex hosted site: service worker (build f38bd0645c).
    - Public files: network first, cached copy when offline.
    - Locked files (locked/manifest.json): fetched encrypted, cached encrypted, decrypted here with the content key the
      page stored in IndexedDB after the access key was entered. Without a valid key they answer 403.
    - /api/ft/*: answered here by ftengine.js from the encrypted static index in ft/. */
 "use strict";
-importScripts("js/ftengine.js?b=4af4c30843");
+importScripts("js/ftengine.js?b=f38bd0645c");
 const BASE = new URL(self.registration.scope);
-const CACHE_PUB = "nl-public-4af4c30843", CACHE_LOCK = "nl-locked", CACHE_FT = "nl-ft";
+const CACHE_PUB = "nl-public-f38bd0645c", CACHE_LOCK = "nl-locked", CACHE_FT = "nl-ft";
 let manifest = null, keyRec = null;
 
 self.addEventListener("install", (e) => { self.skipWaiting(); });

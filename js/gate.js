@@ -49,12 +49,93 @@
     return rec.to;
   }
 
-  async function swReady() {
-    if (!("serviceWorker" in navigator)) throw new Error("This browser cannot open the staff pages (no service worker support).");
-    await navigator.serviceWorker.register("sw.js", { scope: "./" });
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) await new Promise((res) => { navigator.serviceWorker.addEventListener("controllerchange", res, { once: true }); setTimeout(res, 3000); });
-    if (!navigator.serviceWorker.controller) { location.reload(); await new Promise(() => {}); }
+  // Two ways to open the staff pages. "sw": the service worker decrypts (and caches) every locked request. "page": where
+  // a service worker cannot run (blocked by policy, private browsing, some embedded browsers), this page decrypts itself:
+  // locked <script>s, fetch() calls, downloads and the /api/ft search are intercepted here instead.
+  let mode = null;
+  async function ready() {
+    if (mode) return mode;
+    let forcePage = false;
+    try { forcePage = localStorage.getItem("nl-nosw") === "1"; } catch (e) { /* ignore */ }
+    if (!forcePage && "serviceWorker" in navigator) {
+      try {
+        await navigator.serviceWorker.register("sw.js", { scope: "./" });
+        await navigator.serviceWorker.ready;
+        if (!navigator.serviceWorker.controller) await new Promise((res) => { navigator.serviceWorker.addEventListener("controllerchange", res, { once: true }); setTimeout(res, 3000); });
+        if (navigator.serviceWorker.controller) return (mode = "sw");
+      } catch (e) { /* fall through to page mode */ }
+    }
+    if (!(window.crypto && crypto.subtle && window.DecompressionStream)) throw new Error("This browser is too old to open the staff pages. Please use a current Chrome, Edge or Firefox.");
+    return (mode = "page");
+  }
+
+  const BASEP = new URL(".", location.href).pathname;
+  const rawFetch = window.fetch.bind(window);
+  let dek = null;
+  const pathOf = (u) => { const url = new URL(u, location.href); return url.origin === location.origin && url.pathname.startsWith(BASEP) ? decodeURIComponent(url.pathname.slice(BASEP.length)) : null; };
+  async function decrypt(buf) {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, dek, buf.slice(12));
+    return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+  }
+  async function cached(name, key, fetcher) {
+    let c = null;
+    try { c = await caches.open(name); const hit = await c.match(key); if (hit) return hit.arrayBuffer(); } catch (e) { c = null; }
+    const buf = await fetcher();
+    if (c) c.put(key, new Response(buf)).catch(() => {});
+    return buf;
+  }
+  async function openLocked(p) {
+    const name = manifest.files[p][0];
+    return decrypt(await cached("nl-locked", new URL("locked/" + name, location.href).href, async () => {
+      const r = await rawFetch("locked/" + name); if (!r.ok) throw new Error(p + " " + r.status); return r.arrayBuffer();
+    }));
+  }
+  const blobUrl = async (p) => URL.createObjectURL(new Blob([await openLocked(p)], { type: manifest.files[p][1] }));
+
+  async function pageMode() {
+    dek = (await getRec()).key;
+    // locked <script src> anywhere in the page (including scripts that load their data later)
+    for (const m of ["appendChild", "insertBefore"]) {
+      const orig = Node.prototype[m];
+      Node.prototype[m] = function (node, ...rest) {
+        const p = node && node.tagName === "SCRIPT" && node.src && !node.dataset.nl ? pathOf(node.src) : null;
+        if (p && manifest.files[p]) {
+          node.dataset.nl = "1";
+          blobUrl(p).then((u) => { node.src = u; orig.call(this, node, ...rest); }).catch(() => node.dispatchEvent(new Event("error")));
+          return node;
+        }
+        return orig.call(this, node, ...rest);
+      };
+    }
+    // the full-text search engine runs in this page
+    await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "js/ftengine.js?b=" + manifest.build; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    FT.setup({
+      file: async (path) => decrypt(await cached("nl-ft", new URL(path, location.href).href, async () => { const r = await rawFetch(path, { cache: "no-cache" }); if (!r.ok) throw new Error(path + " " + r.status); return r.arrayBuffer(); })),
+      bytes: async (pack, off, len) => {
+        const url = new URL(`ft/p${pack}.bin`, location.href).href;
+        return decrypt(await cached("nl-ft", `${url}?o=${off}&l=${len}`, async () => {
+          const r = await rawFetch(url, { headers: { Range: `bytes=${off}-${off + len - 1}` } });
+          if (r.status === 206) return r.arrayBuffer();
+          if (r.ok) return (await r.arrayBuffer()).slice(off, off + len);
+          throw new Error(url + " " + r.status);
+        }));
+      },
+    });
+    window.fetch = async (input, init) => {
+      const u = typeof input === "string" ? input : input.url;
+      const p = pathOf(u);
+      if (p && p.startsWith("api/ft/")) return new Response(JSON.stringify(await FT.api(p.slice(7), Object.fromEntries(new URL(u, location.href).searchParams))), { headers: { "Content-Type": "application/json" } });
+      if (p && manifest.files[p]) return new Response(await openLocked(p), { headers: { "Content-Type": manifest.files[p][1] } });
+      return rawFetch(input, init);
+    };
+    // downloads of locked files (Excel/CSV export)
+    document.addEventListener("click", async (e) => {
+      const a = e.target.closest && e.target.closest("a[href]");
+      const p = a && pathOf(a.href);
+      if (!p || !manifest.files[p]) return;
+      e.preventDefault();
+      const t = document.createElement("a"); t.href = await blobUrl(p); t.download = a.getAttribute("download") || p.split("/").pop(); t.click();
+    }, true);
   }
 
   function loadScripts() {
@@ -68,7 +149,7 @@
 
   async function open(to) {
     state = { open: true, to };
-    tellSW("unlock");
+    if (mode === "sw") tellSW("unlock"); else await pageMode();
     await loadScripts();
     document.body.classList.add("nl-unlocked");
     badge();
@@ -90,7 +171,7 @@
       const m = document.getElementById("gate-m"), b = document.getElementById("gate-b");
       b.disabled = true; m.textContent = "Checking…";
       try {
-        await swReady();
+        await ready();
         const to = await unlock(document.getElementById("gate-k").value);
         if (!to) { m.textContent = "That key is not valid, or it has expired. Ask for this week's key."; b.disabled = false; return; }
         m.textContent = "Opening…";
@@ -115,7 +196,7 @@
     const to = await stillValid();
     badge();
     if (to) {
-      try { await swReady(); await open(to); return; } catch (e) { /* fall back to the lock page */ }
+      try { await ready(); await open(to); return; } catch (e) { /* fall back to the lock page */ }
     } else if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});      // ready for offline public pages
     }

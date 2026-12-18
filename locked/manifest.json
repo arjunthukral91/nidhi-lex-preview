@@ -1,161 +1,161 @@
 {
-"build": "4af4c30843",
+"build": "f38bd0645c",
 "key": "49f1d1ac0ea5",
 "files": {
 "data/brain.js": [
-"3415f8fa1837c7996245.bin",
+"bebea5f9548aaf2f86b5.bin",
 "text/javascript; charset=utf-8"
 ],
 "data/casementions.js": [
-"3d231f00b08e67191614.bin",
+"52500f7a5d3d8fbbcd0b.bin",
 "text/javascript; charset=utf-8"
 ],
 "data/circindex.js": [
-"8a6a48103c944698137f.bin",
+"6c1c0acef3ec446b9d73.bin",
 "text/javascript; charset=utf-8"
 ],
 "data/export/csv/administration_account.csv": [
-"76eddb59dc65f1d9faa8.bin",
+"e48395f4fdc88f5e5a35.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/board_items.csv": [
-"166634772b91b23bd01f.bin",
+"c2d16acf3a5d4f7c876b.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/board_meetings.csv": [
-"7ae792b724c81e36b984.bin",
+"466fb257017f6dd72de9.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/circulars.csv": [
-"c4369f5772fc978d4f6b.bin",
+"b41fe73a5d28a652d279.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/code_carryforward.csv": [
-"29f4e4ffea8d42324dea.bin",
+"e1bc8a94fe1c35ee10c4.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/data_findings.csv": [
-"4973dd1b1c563a2ffbb9.bin",
+"3c4827df63c5c5452bb1.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/decision_to_circular.csv": [
-"7977447b5fe5d71a221f.bin",
+"86da2f98a25fd8eeaec8.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/decision_to_practice.csv": [
-"f6cdf5718eed80f797da.bin",
+"25543b0f607245fc3307.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/eps.csv": [
-"13dfd50acc1f807c1afc.bin",
+"4823c4c4089052774de0.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/eps_outgo.csv": [
-"b80bd5662c30a6dcf71c.bin",
+"244408a905288186e308.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/interest_decisions.csv": [
-"6291517e84de63e86c0f.bin",
+"a765cabb426ad8950aa9.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/interest_rate.csv": [
-"c2e706fa20d3f1479b06.bin",
+"47bcbd3768cae90ca095.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/law_citations.csv": [
-"ccda35f334d33d46ee5c.bin",
+"a333d362a03d47f6426a.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/manual_errata.csv": [
-"6acad9fdaf1f0fbb72b8.bin",
+"16b7e9f2bef5d1c3ef76.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/pre_audit_checks.csv": [
-"f29f37ea9635e404900e.bin",
+"cd9cc5ecce7cf773ad23.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/provisions.csv": [
-"6d4157b8a4580a41c018.bin",
+"85c2293817c90be1fac7.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/questions.csv": [
-"b091e48188076972c93c.bin",
+"a551d3cda8f7c7e03990.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/series.csv": [
-"37fcdd930dcd98ded495.bin",
+"d7e188edbbe7b9f8bb35.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/sources.csv": [
-"1ab690c95e4e43b13a56.bin",
+"6e96427c6a305c9e32ee.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/csv/years.csv": [
-"7a248a1cbfc4fe62a1d0.bin",
+"f0cfb08c771c45403bc5.bin",
 "text/csv; charset=utf-8"
 ],
 "data/export/export.js": [
-"3f818f0c78af81e0bdfd.bin",
+"0ad9aaa444c755b1de95.bin",
 "text/javascript; charset=utf-8"
 ],
 "data/export/nidhi_lex_data.xlsx": [
-"6582cf012e3f79266bfb.bin",
+"d9e18712703c4e80b3f7.bin",
 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ],
 "data/finance.js": [
-"340ec5a4af8fd12e6e0f.bin",
+"5127c0edbda2f480c693.bin",
 "text/javascript; charset=utf-8"
 ],
 "data/kis.js": [
-"c6374f1cdc5641b7feaf.bin",
+"2932dead17c9a613e479.bin",
 "text/javascript; charset=utf-8"
 ],
 "data/lineage.js": [
-"72fb7303140aae7ef6eb.bin",
+"e6dad1685700099e9254.bin",
 "text/javascript; charset=utf-8"
 ],
 "data/loom.js": [
-"781e91f65745754edb73.bin",
+"f5a00673fc4cf0b929c3.bin",
 "text/javascript; charset=utf-8"
 ],
 "data/master_circulars.js": [
-"e1bc05d617bfc797d76c.bin",
+"4e28f2f425e8cbde1cd6.bin",
 "text/javascript; charset=utf-8"
 ],
 "js/brain.js": [
-"68dbe0f398fc63d884a8.bin",
+"cf9db419650a73327c0d.bin",
 "text/javascript; charset=utf-8"
 ],
 "js/circindex.js": [
-"dd4591bc806b3509ae61.bin",
+"5e06b47962a536836d11.bin",
 "text/javascript; charset=utf-8"
 ],
 "js/finance.js": [
-"89ddc10a1b3986a32f17.bin",
+"2fdd77a679327fe3e09d.bin",
 "text/javascript; charset=utf-8"
 ],
 "js/fulltext.js": [
-"9eee31947d1608051259.bin",
+"874f6f9a54587a412d99.bin",
 "text/javascript; charset=utf-8"
 ],
 "js/kis.js": [
-"7fb6728eafa7b28b78a2.bin",
+"e81a48008ba14dce97d9.bin",
 "text/javascript; charset=utf-8"
 ],
 "js/lineage.js": [
-"1bd67781b4b250a3040c.bin",
+"019869186a80b0ee3a78.bin",
 "text/javascript; charset=utf-8"
 ],
 "js/loom.js": [
-"ecf15f7a51468c318e42.bin",
+"af75e28f9bc023b3f627.bin",
 "text/javascript; charset=utf-8"
 ],
 "js/master_circulars.js": [
-"593db2eb8313c14421ed.bin",
+"625eba70c53c063fd4e0.bin",
 "text/javascript; charset=utf-8"
 ],
 "js/storychart.js": [
-"c8476be87d77592af3d7.bin",
+"006bf629b74c7fec0219.bin",
 "text/javascript; charset=utf-8"
 ]
 },
