@@ -1,0 +1,10 @@
+/locked/*.bin
+  Cache-Control: public, max-age=31536000, immutable
+/ft/*
+  Cache-Control: public, max-age=3600
+/sw.js
+  Cache-Control: no-cache
+/locked/keyring.json
+  Cache-Control: no-cache
+/locked/manifest.json
+  Cache-Control: no-cache

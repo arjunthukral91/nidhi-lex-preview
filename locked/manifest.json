@@ -1,0 +1,185 @@
+{
+"build": "4af4c30843",
+"key": "49f1d1ac0ea5",
+"files": {
+"data/brain.js": [
+"3415f8fa1837c7996245.bin",
+"text/javascript; charset=utf-8"
+],
+"data/casementions.js": [
+"3d231f00b08e67191614.bin",
+"text/javascript; charset=utf-8"
+],
+"data/circindex.js": [
+"8a6a48103c944698137f.bin",
+"text/javascript; charset=utf-8"
+],
+"data/export/csv/administration_account.csv": [
+"76eddb59dc65f1d9faa8.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/board_items.csv": [
+"166634772b91b23bd01f.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/board_meetings.csv": [
+"7ae792b724c81e36b984.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/circulars.csv": [
+"c4369f5772fc978d4f6b.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/code_carryforward.csv": [
+"29f4e4ffea8d42324dea.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/data_findings.csv": [
+"4973dd1b1c563a2ffbb9.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/decision_to_circular.csv": [
+"7977447b5fe5d71a221f.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/decision_to_practice.csv": [
+"f6cdf5718eed80f797da.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/eps.csv": [
+"13dfd50acc1f807c1afc.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/eps_outgo.csv": [
+"b80bd5662c30a6dcf71c.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/interest_decisions.csv": [
+"6291517e84de63e86c0f.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/interest_rate.csv": [
+"c2e706fa20d3f1479b06.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/law_citations.csv": [
+"ccda35f334d33d46ee5c.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/manual_errata.csv": [
+"6acad9fdaf1f0fbb72b8.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/pre_audit_checks.csv": [
+"f29f37ea9635e404900e.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/provisions.csv": [
+"6d4157b8a4580a41c018.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/questions.csv": [
+"b091e48188076972c93c.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/series.csv": [
+"37fcdd930dcd98ded495.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/sources.csv": [
+"1ab690c95e4e43b13a56.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/csv/years.csv": [
+"7a248a1cbfc4fe62a1d0.bin",
+"text/csv; charset=utf-8"
+],
+"data/export/export.js": [
+"3f818f0c78af81e0bdfd.bin",
+"text/javascript; charset=utf-8"
+],
+"data/export/nidhi_lex_data.xlsx": [
+"6582cf012e3f79266bfb.bin",
+"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+],
+"data/finance.js": [
+"340ec5a4af8fd12e6e0f.bin",
+"text/javascript; charset=utf-8"
+],
+"data/kis.js": [
+"c6374f1cdc5641b7feaf.bin",
+"text/javascript; charset=utf-8"
+],
+"data/lineage.js": [
+"72fb7303140aae7ef6eb.bin",
+"text/javascript; charset=utf-8"
+],
+"data/loom.js": [
+"781e91f65745754edb73.bin",
+"text/javascript; charset=utf-8"
+],
+"data/master_circulars.js": [
+"e1bc05d617bfc797d76c.bin",
+"text/javascript; charset=utf-8"
+],
+"js/brain.js": [
+"68dbe0f398fc63d884a8.bin",
+"text/javascript; charset=utf-8"
+],
+"js/circindex.js": [
+"dd4591bc806b3509ae61.bin",
+"text/javascript; charset=utf-8"
+],
+"js/finance.js": [
+"89ddc10a1b3986a32f17.bin",
+"text/javascript; charset=utf-8"
+],
+"js/fulltext.js": [
+"9eee31947d1608051259.bin",
+"text/javascript; charset=utf-8"
+],
+"js/kis.js": [
+"7fb6728eafa7b28b78a2.bin",
+"text/javascript; charset=utf-8"
+],
+"js/lineage.js": [
+"1bd67781b4b250a3040c.bin",
+"text/javascript; charset=utf-8"
+],
+"js/loom.js": [
+"ecf15f7a51468c318e42.bin",
+"text/javascript; charset=utf-8"
+],
+"js/master_circulars.js": [
+"593db2eb8313c14421ed.bin",
+"text/javascript; charset=utf-8"
+],
+"js/storychart.js": [
+"c8476be87d77592af3d7.bin",
+"text/javascript; charset=utf-8"
+]
+},
+"scripts": [
+"data/finance.js",
+"data/export/export.js",
+"js/storychart.js",
+"js/finance.js",
+"js/brain.js",
+"js/loom.js",
+"js/circindex.js",
+"js/fulltext.js",
+"js/lineage.js",
+"js/master_circulars.js",
+"js/kis.js"
+],
+"routes": [
+"brain",
+"circs",
+"fin",
+"kis",
+"lineage",
+"master",
+"text"
+],
+"ft": true
+}

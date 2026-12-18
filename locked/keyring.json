@@ -1,0 +1,19 @@
+{
+ "v": 1,
+ "kdf": {
+  "alg": "PBKDF2",
+  "hash": "SHA-256",
+  "rounds": 600000
+ },
+ "keys": [
+  {
+   "id": "eed8ec22",
+   "salt": "KWjZqRrN+zT793gILuJuxQ==",
+   "iv": "8vOt1xhefqCtXFzX",
+   "wrapped": "J1AlrMK3ENeDneOFgT8sUk6oCjJ265MYmpUmYf2uryOqm0Kc7T7vcOOtXMk70MVN",
+   "from": "2026-12-18",
+   "to": "2026-12-25",
+   "content": "49f1d1ac0ea5"
+  }
+ ]
+}

@@ -7,6 +7,15 @@
   const INS = {}; M.instruments.forEach((i) => (INS[i.id] = i));
   const CASE = {}; M.cases.forEach((c) => (CASE[c.id] = c));
   const CONF = {}; M.conflicts.forEach((c) => (CONF[c.id] = c));
+  // Findings are framed as clarifications for the divisions, never as audit indictments (decision of 17.12.2026).
+  // Two tracks: drafting & implementation clarifications, and pre-audit / litigation risk checks. IDs (cf_*) and routes are unchanged.
+  const RISK_TYPES = ["judicial_split", "judicial_uncertainty", "data_quality"];
+  const TRACK = { clar: "Drafting & implementation clarification", risk: "Pre-audit / litigation risk check" };
+  const trackOf = (t) => (RISK_TYPES.includes(t) ? "risk" : "clar");
+  const TYPE_LABEL = { drift: "Figure or reference to update", drafting_gap: "Drafting clarification", transition_gap: "Transition clarification",
+    interpretive_ambiguity: "Reading to settle", superseded_guidance: "Guidance to refresh", judicial_split: "Courts read it differently",
+    judicial_uncertainty: "Judicial view pending", data_quality: "Source record to reconcile" };
+  const typeLabel = (t) => TYPE_LABEL[t] || t.replace(/_/g, " ");
   const CLINK = {}; M.circular_links.forEach((c) => (CLINK[c.circular] = c));
   const SRC = {}; M.sources.forEach((s) => (SRC[s.id] = s));
   let CIRCS = null, CIRC = {};
@@ -14,7 +23,7 @@
   // ------------------------------------------------------------------ utils
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const rs = (paise) => (paise == null ? "" : "₹" + (paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 }));
-  const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = d.split("-"); return dd + "." + m + "." + y; };
+  const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = d.split("-"); return dd ? dd + "." + m + "." + y : m ? m + "." + y : y; };
   function loadScript(src) {
     return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
@@ -37,6 +46,8 @@
   }
   function refLink(ref, short) {
     if (!ref) return "";
+    // "coss_2020__sec_2 (cl. 88, first proviso)": link the provision, keep the pinpoint as text
+    if (/\s/.test(ref.trim())) { const [h, ...t] = ref.trim().split(/\s+/); return refLink(h, short) + " " + esc(t.join(" ")); }
     if (ref.startsWith("case:")) { const c = CASE[ref.slice(5)]; return `<a href="#/case/${esc(ref.slice(5))}">${esc(c ? (short ? c.title.split(" v. ")[0] + " (" + c.date.slice(0, 4) + ")" : c.title) : ref)}</a>`; }
     if (ref.startsWith("circular:")) { const id = ref.slice(9); const cl = CLINK[id]; return `<a href="#/circular/${esc(id)}">Circular ${esc(cl && cl.actual_date ? fmtDate(cl.actual_date) : id.slice(5, 15))}</a>`; }
     if (ref.startsWith("notification:")) { const i = INS[ref.slice(13)]; return `<a href="#/sources">${esc(i ? i.short : ref)}</a>`; }
@@ -60,13 +71,16 @@
   function route() {
     const h = location.hash.replace(/^#\/?/, "");
     const [name, ...rest] = h.split("/");
-    document.querySelectorAll("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.r === (name || "") || (name === "p" && a.dataset.r === "instruments") || (name === "i" && a.dataset.r === "instruments") || (name === "case" && a.dataset.r === "cases") || (name === "conflict" && a.dataset.r === "conflicts") || (name === "findings" && a.dataset.r === "findings") || (name === "circular" && a.dataset.r === "circulars")));
+    const full = name + (rest[0] ? "/" + rest[0] : "");
+    document.querySelectorAll("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.r === (name || "") || a.dataset.r === full || (name === "fin" && !rest[0] && a.dataset.r === "fin/flow") || (name === "p" && a.dataset.r === "instruments") || (name === "i" && a.dataset.r === "instruments") || (name === "case" && a.dataset.r === "cases") || (name === "conflict" && a.dataset.r === "conflicts") || (name === "findings" && a.dataset.r === "findings") || (name === "circular" && a.dataset.r === "circulars") || (name === "circs" && a.dataset.r === "circs")));
     { const on = document.querySelector("nav.side a.on .lb"), tb = document.getElementById("tbtitle"); if (tb) tb.textContent = on ? "· " + on.textContent : ""; }
     const fn = routes[name || ""] || routes[""];
     tip.hide();
     Promise.resolve(fn(decodeURIComponent(rest.join("/")))).then(() => window.scrollTo(0, 0)).catch((e) => { $main.innerHTML = `<div class="card">Error: ${esc(e.message || e)}</div>`; console.error(e); });
   }
   window.addEventListener("hashchange", route);
+  // Knowledge release stamp (tools/kis.py site writes data/release.js): every page says which sealed release it shows.
+  if (window.SS_RELEASE && document.getElementById("relstamp")) document.getElementById("relstamp").textContent = ` Knowledge release ${window.SS_RELEASE.id} (seal ${window.SS_RELEASE.seal}).`;
 
   // ------------------------------------------------------------------ overview
   // ================= Overview: "How the EPF law is wired" =================
@@ -78,6 +92,15 @@
     const conf = M.conflicts.filter((c) => c.status === "confirmed").length;
     const high = M.conflicts.filter((c) => c.severity === "high");
     const fl = transitionFlows();
+    const STEPS = [
+          { f: 'all', h: "The whole system", p: `Every tick on the ring is a provision. The 1952-era law is on the left, the Code and the 2026 Schemes on the right. Tick length shows how often a provision is cited by the others. Hover over any tick to light up everything it connects to.` },
+          { f: 'node:epf_act_1952__sec_17', h: "The most-cited section of the 1952 Act", p: `Section 17, exemptions, is referred to from 25 other provisions. Exempted establishments run their own trusts, so nearly every duty in the Act and Schemes needs a carve-out that points back here.` },
+          { f: 'node:coss_2020__sec_2', h: "One definition, many dependants", p: `Section 2 of the Code holds "wages" (2(88)) and the wage ceiling. Every contribution, pension and EDLI rule in the 2026 Schemes leans on it, so a change to the 50% add-back moves all of them.` },
+          { f: 'rel:maps_to', h: "Old law to new", p: `Blue threads are curated mappings from a 1952-era provision to its successor; green are similarity suggestions not yet reviewed. Ticks with no thread across have no clear successor.` },
+          { f: 'kind:case', h: "Where the courts stepped in", p: `Judgments sit inside the ring, beside the provisions they interpret. Most cluster on coverage and who is an employee, on clubbing of establishments, on damages and recovery, and on wages.` },
+          { f: 'kind:conflict', h: "Where the text needs a clarification", p: `Red marks are points to clarify: a cross-reference to the wrong sub-paragraph, a Table that leaves exactly two months uncovered, a ceiling hard-coded in one Scheme and notified in another.` },
+          { f: 'kind:catala', h: "Rules that run", p: `Purple nodes are Catala scopes. Each implements specific paragraphs and is tested against hand-worked cases in CI. Click one to see the text, its Akoma Ntoso markup and the Catala side by side.` }
+        ];
     $main.innerHTML = `
       <header class="w-head">
         <div class="w-kicker">Nidhi-Lex · EPFO schemes, 1952 → Code on Social Security</div>
@@ -87,27 +110,28 @@
           <div class="layer l-text"><span class="lk">Text</span><b>${Object.keys(M.prov_head).length}</b> provisions<br><span>8 instruments in Akoma Ntoso 3.0, all valid against the OASIS schema</span></div>
           <div class="layer l-link"><span class="lk">Links</span><b>${xr}</b> cross-references<br><span>${lin} curated old → new mappings, ${sug} suggested, ${M.cases.length} judgments</span></div>
           <div class="layer l-rule"><span class="lk">Rules</span><b>${M.catala.length}</b> Catala scopes<br><span>${CK.catala_golden} worked cases run in Catala on every push</span></div>
-          <a class="layer l-find" href="#/findings"><span class="lk">Findings →</span><b>${M.conflicts.length}</b> conflicts and gaps<br><span>${high.length} high severity, ${conf} confirmed, the rest awaiting review</span></a>
+          <a class="layer l-find" href="#/findings"><span class="lk">Findings →</span><b>${M.conflicts.length}</b> clarifications and risk checks<br><span>${high.length} high severity, ${conf} confirmed, the rest awaiting review</span></a>
         </div>
       </header>
 
       <section class="wiring" id="wiring">
-        <div class="story">
-          <div class="step" data-focus="all"><div class="sn">01</div><h3>The whole system</h3><p>Every tick on the ring is a provision. The 1952-era law is on the left, the Code and the 2026 Schemes on the right. Tick length shows how often a provision is cited by the others. Hover over any tick to light up everything it connects to.</p></div>
-          <div class="step" data-focus="node:epf_act_1952__sec_17"><div class="sn">02</div><h3>The most-cited section of the 1952 Act</h3><p>Section 17, exemptions, is referred to from 25 other provisions. Exempted establishments run their own trusts, so nearly every duty in the Act and Schemes needs a carve-out that points back here.</p></div>
-          <div class="step" data-focus="node:coss_2020__sec_2"><div class="sn">03</div><h3>One definition, many dependants</h3><p>Section 2 of the Code holds "wages" (2(88)) and the wage ceiling. Every contribution, pension and EDLI rule in the 2026 Schemes leans on it, so a change to the 50% add-back moves all of them.</p></div>
-          <div class="step" data-focus="rel:maps_to"><div class="sn">04</div><h3>Old law to new</h3><p>Blue threads are curated mappings from a 1952-era provision to its successor; green are similarity suggestions not yet reviewed. Ticks with no thread across have no clear successor.</p></div>
-          <div class="step" data-focus="kind:case"><div class="sn">05</div><h3>Where the courts stepped in</h3><p>Judgments sit inside the ring, beside the provisions they interpret. Most cluster on the definitions of wages and employee, and on damages.</p></div>
-          <div class="step" data-focus="kind:conflict"><div class="sn">06</div><h3>Where the text disagrees with itself</h3><p>Red marks are conflicts and gaps: a cross-reference to the wrong sub-paragraph, a Table that leaves exactly two months uncovered, a ceiling hard-coded in one Scheme and notified in another.</p></div>
-          <div class="step" data-focus="kind:catala"><div class="sn">07</div><h3>Rules that run</h3><p>Purple nodes are Catala scopes. Each implements specific paragraphs and is tested against hand-worked cases in CI. Click one to see the text, its Akoma Ntoso markup and the Catala side by side.</p></div>
-        </div>
         <div class="stage">
           <div class="stage-bar">
             <div class="chips" id="wlayers"></div>
             <input id="wsearch" type="search" placeholder="Find a provision, e.g. 7A, para 23, wages">
           </div>
-          <div class="stage-canvas"><canvas id="wcv"></canvas><div class="wpanel" id="wpanel"></div></div>
+          <div class="stage-canvas"><canvas id="wcv"></canvas>
+            <div class="w-story" id="wstory">
+              <div class="w-cards">${STEPS.map((x, i) => `<div class="step${i ? "" : " on"}" data-i="${i}" data-focus="${x.f}"><div class="sn">${String(i + 1).padStart(2, "0")} <span>of ${String(STEPS.length).padStart(2, "0")}</span></div><h3>${x.h}</h3><p>${x.p}</p></div>`).join("")}</div>
+              <div class="w-nav"><button class="w-arrow" id="wprev" aria-label="Previous step">‹</button>
+                <div class="w-dots">${STEPS.map((x, i) => `<button data-i="${i}" class="${i ? "" : "on"}" aria-label="Step ${i + 1}: ${esc(x.h)}" title="${esc(x.h)}"></button>`).join("")}</div>
+                <button class="w-arrow" id="wnext" aria-label="Next step">›</button></div>
+              <div class="w-hint">Scroll down to step through the story, or use the arrows</div>
+            </div>
+            <div class="wpanel" id="wpanel"></div>
+          </div>
         </div>
+        <div class="w-trig" aria-hidden="true">${STEPS.slice(1).map((x, i) => `<div data-i="${i + 1}"></div>`).join("")}<div class="w-tail"></div></div>
       </section>
 
       <section class="tri" id="tri">
@@ -133,22 +157,39 @@
       </section>
       <section class="w-sec">
         <div class="w-kicker">Findings</div>
-        <h2 class="w-h2">High-severity findings <a class="small" style="font-weight:500;letter-spacing:0" href="#/findings">Explore all ${M.conflicts.length} as fault lines →</a></h2>
+        <h2 class="w-h2">High-severity findings <a class="small" style="font-weight:500;letter-spacing:0" href="#/findings">Explore all ${M.conflicts.length} clarifications →</a></h2>
         ${high.map(conflictCard).join("")}
       </section>`;
-    const W = drawWiring(document.getElementById("wcv"), { panel: document.getElementById("wpanel"), layers: document.getElementById("wlayers"), search: document.getElementById("wsearch"),
+    const W = drawWiring(document.getElementById("wcv"), { panel: document.getElementById("wpanel"), story: document.getElementById("wstory"), layers: document.getElementById("wlayers"), search: document.getElementById("wsearch"),
       onCatala: (scope) => { triShow(scope); document.getElementById("tri").scrollIntoView({ behavior: "smooth" }); } });
-    // scroll story
-    const steps = [...document.querySelectorAll(".step")];
-    const io = new IntersectionObserver((ents) => {
-      if (window.matchMedia("(max-width: 1100px)").matches) return;  // tablets: steps are a tappable strip
-      ents.forEach((en) => { if (en.isIntersecting) { steps.forEach((s) => s.classList.toggle("on", s === en.target)); W.focus(en.target.dataset.focus); } });
-    }, { rootMargin: "-45% 0px -45% 0px" });
-    steps.forEach((s) => {
-      io.observe(s);
-      s.addEventListener("mouseenter", () => W.focus(s.dataset.focus));
-      s.addEventListener("click", () => { steps.forEach((x) => x.classList.toggle("on", x === s)); W.focus(s.dataset.focus); });
-    });
+    // scroll story: the stage stays put while invisible triggers pass the middle of the screen
+    const sec = document.getElementById("wiring"), cards = [...sec.querySelectorAll(".step")], dots = [...sec.querySelectorAll(".w-dots button")], trig = [...sec.querySelectorAll(".w-trig > div[data-i]")];
+    const narrow = () => window.matchMedia("(max-width: 1100px)").matches;
+    let cur = -1;
+    const go = (i) => {
+      i = Math.max(0, Math.min(STEPS.length - 1, i));
+      if (i === cur) return; cur = i;
+      cards.forEach((c, k) => { c.classList.toggle("on", k === i); c.classList.toggle("past", k < i); });
+      dots.forEach((d, k) => d.classList.toggle("on", k === i));
+      W.focus(STEPS[i].f);
+    };
+    const jump = (i) => {
+      i = Math.max(0, Math.min(STEPS.length - 1, i));
+      if (narrow()) return go(i);
+      const y = i === 0 ? sec.getBoundingClientRect().top + window.scrollY - 8 : trig[i - 1].getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.5 + 6;
+      window.scrollTo({ top: y, behavior: "smooth" });
+    };
+    let ticking = false;
+    const onScroll = () => {
+      if (!sec.isConnected) return window.removeEventListener("scroll", onScroll);
+      if (ticking || narrow()) return; ticking = true;
+      requestAnimationFrame(() => { ticking = false; const mid = window.innerHeight * 0.5; go(trig.filter((t) => t.getBoundingClientRect().top < mid).length); });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    dots.forEach((d) => (d.onclick = () => jump(+d.dataset.i)));
+    document.getElementById("wprev").onclick = () => jump(cur - 1);
+    document.getElementById("wnext").onclick = () => jump(cur + 1);
+    go(0);
     triInit();
     Viz.sankey(document.getElementById("flow"), fl.left, fl.right, fl.links, {
       title: "Each provision of the four 1952-era instruments, traced to its successor", leftTitle: "1952-era instruments (provisions)", rightTitle: "Code / 2026 instruments", height: 400,
@@ -163,7 +204,7 @@
     { k: "refers_to", label: "Cross-references (AKN)", col: "--ink2" },
     { k: "maps_to", label: "Old → new", col: "--s1" },
     { k: "case", label: "Judgments", col: "--s4" },
-    { k: "conflict", label: "Conflicts", col: "--critical" },
+    { k: "conflict", label: "Clarifications", col: "--critical" },
     { k: "catala", label: "Catala rules", col: "--s7" },
   ];
   function drawWiring(cv, opts) {
@@ -216,10 +257,11 @@
     // geometry
     const dpr = window.devicePixelRatio || 1; let Wd, Ht, cx, cy, R;
     const size = () => {
-      Wd = cv.parentElement.clientWidth; Ht = cv.parentElement.clientHeight || 640;
+      const narrowV = window.matchMedia("(max-width: 1100px)").matches, story = opts.story && opts.story.isConnected ? opts.story : null;
+      Wd = cv.parentElement.clientWidth; Ht = (cv.parentElement.clientHeight || 640) - (story && narrowV ? story.offsetHeight : 0);
       cv.width = Wd * dpr; cv.height = Ht * dpr; cv.style.width = Wd + "px"; cv.style.height = Ht + "px";
-      const pw = Wd > 1020 ? 290 : 0; opts.panel.classList.toggle("float", !pw);
-      cx = pw + (Wd - pw) / 2; cy = Ht / 2 + 10; R = Math.max(120, Math.min((Wd - pw) / 2 - 150, Ht / 2 - 56));
+      const sl = story && !narrowV ? 346 : 0, pr = Wd - sl > 1000 ? 300 : 0; opts.panel.classList.toggle("float", !pr);
+      cx = sl + (Wd - sl - pr) / 2; cy = Ht / 2 + 12; R = Math.max(120, Math.min((Wd - sl - pr) / 2 - 150, Ht / 2 - 60));
     };
     const pos = (n, r) => { const rr = n.kind === "prov" ? (r || R) : R * n.rf; return [cx + Math.cos(n.ang) * rr, cy + Math.sin(n.ang) * rr]; };
     const ctx = cv.getContext("2d");
@@ -253,54 +295,95 @@
       const mx = cx + ((x1 + x2) / 2 - cx) * k, my = cy + ((y1 + y2) / 2 - cy) * k;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(mx, my, x2, y2);
     };
-    const draw = () => {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, Wd, Ht);
-      const L = litOf(), dim = !!L;
-      // edges
+    // Drawing is animated: each change of focus (a story step, a hover, a layer) sets target opacities and widths,
+    // and every frame moves the drawn values a share of the way there. The ring draws itself in on first view.
+    const NA = [...nodes.values()], eA = new Float32Array(edges.length), eB = new Float32Array(edges.length),
+      wA = new Float32Array(edges.length).fill(0.8), wB = new Float32Array(edges.length), nA = new Float32Array(NA.length), nB = new Float32Array(NA.length);
+    let curL = null, raf = 0, last = 0, tau = 200, intro = 0;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) intro = 1;
+    const targets = (L) => {
       edges.forEach((e, i) => {
-        if (!on.has(e.layer)) return;
         const lit1 = L && L.e1.has(i), lit2 = L && L.e2.has(i);
         let a = e.layer === "refers_to" ? 0.16 : e.sugg ? 0.16 : 0.45;
-        if (dim) a = lit1 ? 0.95 : lit2 ? 0.22 : 0.035;
-        ctx.globalAlpha = a; ctx.strokeStyle = e.sugg ? col.sugg : col[e.layer];
-        ctx.lineWidth = lit1 ? 1.8 : e.layer === "refers_to" ? 0.7 : 1.1;
+        if (L) a = lit1 ? 0.95 : lit2 ? 0.22 : 0.035;
+        eB[i] = on.has(e.layer) ? a : 0; wB[i] = lit1 ? 1.9 : e.layer === "refers_to" ? 0.7 : 1.1;
+      });
+      NA.forEach((n, i) => { const lit = L && L.n1.has(n.id); nB[i] = n.kind === "prov" ? (!L ? 0.85 : lit ? 1 : 0.18) : !on.has(n.kind) ? 0 : !L || lit ? 1 : 0.2; });
+    };
+    const ease = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+    const paint = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, Wd, Ht);
+      const L = curL, eIn = ease((intro - 0.35) / 0.65);
+      // edges
+      edges.forEach((e, i) => {
+        const a = eA[i] * eIn; if (a < 0.004) return;
+        ctx.globalAlpha = a; ctx.strokeStyle = e.sugg ? col.sugg : col[e.layer]; ctx.lineWidth = wA[i];
         curve(e); ctx.stroke();
       });
       ctx.globalAlpha = 1;
       // instrument arcs + labels
+      const aIn = ease(intro / 0.5);
       arcs.forEach((a) => {
-        ctx.strokeStyle = C("--line"); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R + 34, Math.min(a.a0, a.a1), Math.max(a.a0, a.a1)); ctx.stroke();
+        const lo = Math.min(a.a0, a.a1), hi = Math.max(a.a0, a.a1);
+        ctx.globalAlpha = aIn; ctx.strokeStyle = C("--line"); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R + 34, lo, lo + (hi - lo) * aIn); ctx.stroke();
         const m = (a.a0 + a.a1) / 2, lx = cx + Math.cos(m) * (R + 46), ly = cy + Math.sin(m) * (R + 46);
         ctx.fillStyle = C("--ink"); ctx.font = "600 12px " + C("--sans"); ctx.textAlign = Math.cos(m) < -0.15 ? "right" : Math.cos(m) > 0.15 ? "left" : "center"; ctx.textBaseline = "middle";
         ctx.fillText(insShort[a.ins] || a.ins, lx, ly);
         ctx.fillStyle = C("--ink2"); ctx.font = "11px " + C("--sans"); ctx.fillText((byIns[a.ins] || []).length + " provisions", lx, ly + 14);
       });
-      ctx.fillStyle = C("--ink2"); ctx.font = "600 11px " + C("--sans"); ctx.textAlign = "center";
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = C("--ink2"); ctx.font = "600 11px " + C("--sans");
       ctx.textAlign = "right"; ctx.fillText("◀ 1952-ERA LAW", cx - 14, 18); ctx.textAlign = "left"; ctx.fillText("CODE AND 2026 SCHEMES ▶", cx + 14, 18);
-      // provision ticks
-      nodes.forEach((n) => {
+      // provision ticks: on first view they grow in from the top of the ring, round each side
+      NA.forEach((n, i) => {
         if (n.kind !== "prov") return;
-        const lit = L && L.n1.has(n.id), len = 5 + Math.sqrt(n.deg) * 4.5;
+        let d = Math.abs(n.ang + Math.PI / 2); if (d > Math.PI) d = 2 * Math.PI - d;
+        const g = ease(intro * 1.8 - (d / Math.PI) * 0.8); if (g <= 0) return;
+        const lit = L && L.n1.has(n.id), len = (5 + Math.sqrt(n.deg) * 4.5) * g;
         const [x1, y1] = pos(n, R + 2), [x2, y2] = pos(n, R + 2 + len);
-        ctx.globalAlpha = !L ? 0.85 : lit ? 1 : 0.18;
+        ctx.globalAlpha = nA[i];
         ctx.strokeStyle = lit && n.id === (L && L.center) ? C("--s8") : C("--ink"); ctx.lineWidth = lit ? 2.2 : 1.3;
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       });
+      // a halo on the provision a story step is about
+      if (L && L.center && nodes.get(L.center).kind === "prov") {
+        const n = nodes.get(L.center), [hx, hy] = pos(n, R + 2 + (5 + Math.sqrt(n.deg) * 4.5) / 2);
+        ctx.globalAlpha = 0.18; ctx.fillStyle = C("--s8"); ctx.beginPath(); ctx.arc(hx, hy, 16, 0, 2 * Math.PI); ctx.fill();
+        ctx.globalAlpha = 1; ctx.strokeStyle = C("--s8"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(hx, hy, 16, 0, 2 * Math.PI); ctx.stroke();
+      }
       // inner nodes
-      nodes.forEach((n) => {
-        if (n.kind === "prov" || !on.has(n.kind)) return;
-        const [x, y] = pos(n), lit = L && L.n1.has(n.id);
-        ctx.globalAlpha = !L || lit ? 1 : 0.2;
+      const nIn = ease((intro - 0.55) / 0.45);
+      NA.forEach((n, i) => {
+        if (n.kind === "prov") return;
+        const al = nA[i] * nIn; if (al < 0.01) return;
+        const [x, y] = pos(n), lit = L && L.n1.has(n.id), sc = 0.4 + 0.6 * nIn;
+        ctx.globalAlpha = al;
         ctx.fillStyle = col[n.kind]; ctx.strokeStyle = C("--surface"); ctx.lineWidth = 2;
         ctx.beginPath();
-        if (n.kind === "conflict") { ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.closePath(); }
-        else if (n.kind === "catala") ctx.roundRect ? ctx.roundRect(x - 7, y - 7, 14, 14, 3) : ctx.rect(x - 7, y - 7, 14, 14);
-        else ctx.arc(x, y, 5.5, 0, 2 * Math.PI);
+        if (n.kind === "conflict") { const r = 6 * sc; ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); }
+        else if (n.kind === "catala") { const r = 7 * sc; ctx.roundRect ? ctx.roundRect(x - r, y - r, 2 * r, 2 * r, 3) : ctx.rect(x - r, y - r, 2 * r, 2 * r); }
+        else ctx.arc(x, y, 5.5 * sc, 0, 2 * Math.PI);
         ctx.fill(); ctx.stroke();
-        if (n.kind === "catala" && (!L || lit)) { ctx.fillStyle = C("--ink"); ctx.font = "600 11px " + C("--mono"); ctx.textAlign = "center"; const lx = x + Math.cos(n.ang) * 4, below = Math.sin(n.ang) > -0.2; ctx.textAlign = Math.cos(n.ang) > 0.3 ? "right" : Math.cos(n.ang) < -0.3 ? "left" : "center"; ctx.fillText(n.id.slice(7), Math.cos(n.ang) > 0.3 ? x - 10 : Math.cos(n.ang) < -0.3 ? x + 10 : lx, below ? y - 11 : y + 18); }
+        if (n.kind === "catala" && (!L || lit)) { ctx.fillStyle = C("--ink"); ctx.font = "600 11px " + C("--mono"); const lx = x + Math.cos(n.ang) * 4, below = Math.sin(n.ang) > -0.2; ctx.textAlign = Math.cos(n.ang) > 0.3 ? "right" : Math.cos(n.ang) < -0.3 ? "left" : "center"; ctx.fillText(n.id.slice(7), Math.cos(n.ang) > 0.3 ? x - 10 : Math.cos(n.ang) < -0.3 ? x + 10 : lx, below ? y - 11 : y + 18); }
       });
       ctx.globalAlpha = 1;
-      panel(L);
+    };
+    const frame = (t) => {
+      const dt = Math.max(1, t - last); last = t;
+      const k = reduce ? 1 : 1 - Math.exp(-dt / tau);
+      let moving = false;
+      for (let i = 0; i < eA.length; i++) { const d = eB[i] - eA[i]; if (Math.abs(d) > 0.002) { eA[i] += d * k; moving = true; } else eA[i] = eB[i]; wA[i] += (wB[i] - wA[i]) * k; }
+      for (let i = 0; i < nA.length; i++) { const d = nB[i] - nA[i]; if (Math.abs(d) > 0.002) { nA[i] += d * k; moving = true; } else nA[i] = nB[i]; }
+      if (intro < 1) { intro = Math.min(1, intro + dt / 1600); moving = true; }
+      paint();
+      raf = moving && cv.isConnected ? requestAnimationFrame(frame) : 0;
+    };
+    // fast: a hover answers at once; a story step or a layer change eases over about half a second
+    const draw = (fast) => {
+      curL = litOf(); targets(curL); tau = fast ? 45 : 170;
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+      panel(curL);
     };
     // hit testing
     const hit = (mx, my) => {
@@ -330,7 +413,7 @@
         ${out.length ? `<div class="wp-sec">Points to (${out.length})</div><ul>${out.slice(0, 8).map((e) => li(e, e.b)).join("")}${out.length > 8 ? `<li class="more">and ${out.length - 8} more</li>` : ""}</ul>` : ""}
         ${inn.length ? `<div class="wp-sec">Pointed at by (${inn.length})</div><ul>${inn.slice(0, 8).map((e) => li(e, e.a)).join("")}${inn.length > 8 ? `<li class="more">and ${inn.length - 8} more</li>` : ""}</ul>` : ""}
         ${pinned ? `<div class="wp-pin">Pinned · click again to open · Esc to release</div>` : ""}`;
-      p.querySelectorAll("li[data-id]").forEach((x) => { x.onmouseenter = () => { hover = x.dataset.id; pinned = null; draw(); }; });
+      p.querySelectorAll("li[data-id]").forEach((x) => { x.onmouseenter = () => { hover = x.dataset.id; pinned = null; draw(true); }; });
     }
     const open = (n) => {
       if (n.kind === "prov") location.hash = "#/p/" + n.id;
@@ -342,10 +425,10 @@
       const r = cv.getBoundingClientRect(), n = hit(ev.clientX - r.left, ev.clientY - r.top);
       cv.style.cursor = n ? "pointer" : "default";
       const id = n ? n.id : null;
-      if (id !== hover) { hover = id; if (!pinned) draw(); }
+      if (id !== hover) { hover = id; if (!pinned) draw(true); }
       if (n) Viz.showTip(`<b>${esc(n.label)}</b>`, ev); else Viz.hideTip();
     });
-    cv.addEventListener("mouseleave", () => { hover = null; Viz.hideTip(); draw(); });
+    cv.addEventListener("mouseleave", () => { hover = null; Viz.hideTip(); draw(true); });
     cv.addEventListener("click", (ev) => {
       const r = cv.getBoundingClientRect(), n = hit(ev.clientX - r.left, ev.clientY - r.top);
       if (!n) { pinned = null; draw(); return; }
@@ -368,7 +451,7 @@
       }).map((n) => n.id));
       draw();
     });
-    const ro = new ResizeObserver(() => { if (!cv.isConnected) return ro.disconnect(); size(); draw(); });
+    const ro = new ResizeObserver(() => { if (!cv.isConnected) return ro.disconnect(); size(); paint(); });
     ro.observe(cv.parentElement);
     size(); draw();
     return { focus: (f) => { focus = f || "all"; if (!hover && !pinned) draw(); } };
@@ -519,12 +602,13 @@
           ${p.notes.length ? `<div class="card"><h3>Amendment notes (lineage)</h3><ol class="lineage small">${p.notes.map((n) => `<li><b>[${esc(n.n)}]</b> ${esc(n.text)} ${n.events.map((ev) => chip(ev.action + (ev.wef ? " w.e.f. " + fmtDate(ev.wef) : ""), "info")).join("")}</li>`).join("")}</ol></div>` : ""}
         </div>
         <div>
+          <div id="brain-trail"></div>
           ${(() => { const xo = M.edges.filter((e) => e.rel === "refers_to" && e.from === full).map((e) => e.to), xi = M.edges.filter((e) => e.rel === "refers_to" && e.to === full).map((e) => e.from);
             if (!xo.length && !xi.length) return "";
             return `<div class="card"><h3>Cross-references <span class="small muted">from the Akoma Ntoso &lt;ref&gt; elements</span></h3>${xo.length ? `<div class="small muted">Refers to</div><div class="small" style="margin-bottom:6px">${xo.map((t) => refLink(t, true)).join(" · ")}</div>` : ""}${xi.length ? `<div class="small muted">Referred to by</div><div class="small">${xi.map((t) => refLink(t, true)).join(" · ")}</div>` : ""}<div class="small" style="margin-top:6px"><a href="#/graph">See it in the network →</a></div></div>`; })()}
           ${cw.length ? `<div class="card"><h3>Transition (curated)</h3>${cw.map((c) => `<div style="margin-bottom:8px">${chip(c.type.replace("_", " "), "info")} ${c.from.includes(full) ? "→ " + c.to.map((t) => refLink(t, true)).join(", ") : "← " + (c.from.length ? c.from.map((t) => refLink(t, true)).join(", ") : "<i>no predecessor</i>")}<div class="small">${esc(c.from_locator || "")}${c.to_locator ? " → " + esc(c.to_locator) : ""}</div>${c.analysis ? `<div class="small muted">${esc(c.analysis)}</div>` : ""}</div>`).join("")}</div>` : ""}
           ${sugg.length ? `<div class="card"><h3>Suggested counterpart <span class="chip warn">similarity, unreviewed</span></h3>${sugg.map((e) => (e.from === full ? "→ " + refLink(e.to) : "← " + refLink(e.from)) + ` <span class="muted small">score ${e.score}</span>`).join("<br>")}</div>` : ""}
-          ${confs.length ? `<div class="card"><h3>Conflicts &amp; gaps</h3>${confs.map((e) => `<div><span class="sev ${CONF[e.from.slice(9)].severity}">${CONF[e.from.slice(9)].severity}</span> ${refLink(e.from.slice(9))}${e.locator ? ` <span class="small muted">(${esc(e.locator)})</span>` : ""}</div>`).join("")}</div>` : ""}
+          ${confs.length ? `<div class="card"><h3>Clarifications &amp; risk checks</h3>${confs.map((e) => `<div><span class="sev ${CONF[e.from.slice(9)].severity}">${CONF[e.from.slice(9)].severity}</span> ${refLink(e.from.slice(9))}${e.locator ? ` <span class="small muted">(${esc(e.locator)})</span>` : ""}</div>`).join("")}</div>` : ""}
           ${cases.length ? `<div class="card"><h3>Judgments</h3>${cases.map((e) => `<div>${chip(e.rel.replace("_", " "), "info")} ${refLink(e.from, true)} ${e.locator ? `<span class="small muted">${esc(e.locator)}</span>` : ""} ${statusChip(CASE[e.from.slice(5)].standing)}</div>`).join("")}</div>` : ""}
           ${circCur.length ? `<div class="card"><h3>Circulars (read)</h3>${circCur.map((e) => `<div>${chip(e.rel.replace("_", " "), "info")} ${refLink(e.from)} ${e.locator ? `<span class="small muted">${esc(e.locator)}</span>` : ""}</div>`).join("")}</div>` : ""}
           ${params.length ? `<div class="card"><h3>Parameters defined here</h3>${params.map((x) => `<div class="small">${esc(x.label)}: <b>${esc(x.s.value)}</b> from ${fmtDate(x.s.from)} ${statusChip(x.s.status)}</div>`).join("")}</div>` : ""}
@@ -550,6 +634,7 @@
     });
     // make circular links readable once the listing is loaded
     if (circSug.length || circCur.length) loadCircs();
+    if (window.BrainPanel) window.BrainPanel(full, document.getElementById("brain-trail"));
   };
 
   // ------------------------------------------------------------------ transition
@@ -587,8 +672,8 @@
   // ------------------------------------------------------------------ cases
   routes.cases = function () {
     const themes = [...new Set(M.cases.flatMap((c) => c.themes))];
-    $main.innerHTML = `<h1>Judgments</h1><p class="sub">Judgments interpreting the provisions, as typed edges (interprets, strikes down, reads down, doubts…). Holdings are summarised in our own words. Verification shows whether the holding was checked against the judgment text.</p>
-      ${themes.map((t) => `<h2>${esc(t.replace(/_/g, " "))}</h2><table><tr><th>Date</th><th>Case</th><th>Court</th><th>Standing</th><th>Verification</th></tr>${M.cases.filter((c) => c.themes.includes(t)).sort((a, b) => a.date.localeCompare(b.date)).map((c) => `<tr><td>${fmtDate(c.date)}</td><td><a href="#/case/${c.id}">${esc(c.title)}</a><div class="small muted">${esc(c.citation)}</div></td><td class="small">${esc(c.court)}</td><td>${statusChip(c.standing)}</td><td>${statusChip(c.verification)}</td></tr>`).join("")}</table>`).join("")}`;
+    $main.innerHTML = `<h1>Judgments</h1><p class="sub">Judgments interpreting the provisions, as typed edges (interprets, strikes down, reads down, doubts…). Holdings are summarised in our own words. Verification shows whether the holding was checked against the judgment text. ${M.cases.filter((c) => c.source === "epfo_compendium_50" || /compendium/.test(c.pin || "")).length} come from EPFO's compendium <i>Fifty Landmark Judgments</i> (2024), restated briefly; ${M.cases.filter((c) => c.flag).length} carry a flag where the compendium and other sources disagree. A date shown as a year alone is the year of the law report.</p>
+      ${themes.map((t) => `<h2>${esc(t.replace(/_/g, " "))}</h2><table><tr><th>Date</th><th>Case</th><th>Court</th><th>Standing</th><th>Verification</th></tr>${M.cases.filter((c) => c.themes.includes(t)).sort((a, b) => a.date.localeCompare(b.date)).map((c) => `<tr><td>${fmtDate(c.date)}</td><td><a href="#/case/${c.id}">${esc(c.title)}</a> ${c.flag ? chip("flagged", "warn") : ""}<div class="small muted">${esc(c.citation)}</div></td><td class="small">${esc(c.court)}</td><td>${statusChip(c.standing)}</td><td>${statusChip(c.verification)}</td></tr>`).join("")}</table>`).join("")}`;
   };
   routes.case = function (id) {
     const c = CASE[id]; const back = M.edges.filter((e) => e.to === "case:" + id);
@@ -596,17 +681,32 @@
       <p class="sub">${esc(c.court)} · ${fmtDate(c.date)} · ${esc(c.citation)} ${c.bench ? "· " + esc(c.bench) : ""}</p>
       <div class="row">${statusChip(c.standing)} ${statusChip(c.verification)} ${c.source ? "Source: " + refLink(c.source) : '<span class="muted small">judgment text not yet in sources</span>'} ${c.pin ? `<span class="small muted">${esc(c.pin)}</span>` : ""}</div>
       <div class="card statute"><p>${esc(c.holding)}</p></div>
+      ${c.flag ? `<div class="callout small"><b>Flagged while checking:</b> ${esc(c.flag)}</div>` : ""}
+      ${c.flag_resolved ? `<div class="callout small"><b>Checked against the judgment:</b> ${esc(c.flag_resolved)}</div>` : ""}
       ${c.note ? `<div class="callout small">${esc(c.note)}</div>` : ""}
+      <div id="case-mentions"></div>
       <h2>Edges</h2><table><tr><th>Relation</th><th>Target</th><th>Locator</th></tr>${c.edges.map((e) => `<tr><td>${chip(e.rel.replace(/_/g, " "), "info")}</td><td>${refLink(e.target)}${e.unresolved ? ' <span class="chip warn">not in corpus</span>' : ""}</td><td class="small">${esc(e.locator || e.note || "")}</td></tr>`).join("")}</table>
       ${back.length ? `<h2>Referenced by</h2>${back.map((e) => `<div>${chip(e.rel.replace(/_/g, " "), "info")} ${refLink(e.from.startsWith("conflict:") ? e.from.slice(9) : e.from)}</div>`).join("")}` : ""}`;
+    if (routes.brain) caseMentions(id);
   };
+  // Internal: circulars and Board items that name the judgment (tools/case_mentions.py). Name matches near legal words.
+  async function caseMentions(id) {
+    if (!window.SS_CASEMENT) { try { await loadScript("data/casementions.js?v=80"); } catch (e) { return; } }
+    const el = document.getElementById("case-mentions"); if (!el) return;
+    const m = (window.SS_CASEMENT || {})[id];
+    if (!m) { el.innerHTML = `<p class="small muted">Not named in any circular or CBT/EC agenda book we hold (searched by party name).</p>`; return; }
+    const c = m.c.map(([d, t, dt]) => `<tr><td class="nowrap small">${fmtDate(dt || "")}</td><td><a href="#/circs/d/${esc(d)}">${esc(t)}</a></td></tr>`).join("");
+    const b = m.b.map(([it, mid, dt, t, out]) => `<tr><td class="nowrap small">${fmtDate(dt || "")}</td><td class="nowrap"><a href="#/brain/m/${esc(mid)}">${esc(mid)}</a></td><td>${it ? `<a href="#/brain/item/${esc(it)}">${esc(t || "item")}</a>` : '<span class="muted">page outside the indexed items</span>'} ${out ? chip(out) : ""}</td></tr>`).join("");
+    el.innerHTML = `<h2>In EPFO's own papers</h2><p class="small muted">Found by searching the archive for the parties' names next to legal words. These are leads: a circular may cite a case to follow it or to distinguish it.</p>
+      <div class="grid2">${m.c.length ? `<div class="card"><h3>Circulars (${m.c.length})</h3><table class="small">${c}</table></div>` : ""}${m.b.length ? `<div class="card"><h3>CBT / EC agenda items (${m.b.length})</h3><table class="small">${b}</table></div>` : ""}</div>`;
+  }
 
   // ------------------------------------------------------------------ circulars
   routes.circulars = async function () {
     const cs = await loadCircs();
     const themes = [...new Set(cs.flatMap((c) => c.themes))].sort();
     const divs = [...new Set(cs.map((c) => c.division).filter(Boolean))].sort();
-    $main.innerHTML = `<h1>Circulars</h1><p class="sub">${cs.length.toLocaleString("en-IN")} EPFO circulars from the official listing. <b>${M.circular_links.length}</b> have been read and linked to provisions. The rest carry <i>suggested</i> themes from title keywords only. Listing dates may differ from the dates printed on the circulars (see <a href="#/conflict/cf_listing_dates">data quality note</a>).</p>
+    $main.innerHTML = `<h1>Circulars</h1><p class="sub">${cs.length.toLocaleString("en-IN")} EPFO circulars from the official listing. <b>${M.circular_links.length}</b> have been read by hand and their links to provisions reviewed. The themes below are <i>suggested</i> from title keywords only. Listing dates may differ from the dates printed on the circulars (see <a href="#/conflict/cf_listing_dates">data quality note</a>).</p>${routes.circs ? `<div class="banner small">This page is EPFO's public listing. The <a href="#/circs">Circulars index</a> covers the whole archive (about 10,000 circulars) by division, year, provision cited and Board meeting named; each listing entry below links to it.</div>` : ""}
       <div class="row card"><input type="text" id="q" placeholder="Search titles…" style="width:280px">
         <select id="rel"><option value="">All relevance</option><option value="read">Read &amp; linked</option><option>policy</option><option>other</option><option>admin</option></select>
         <select id="th"><option value="">All themes</option>${themes.map((t) => `<option>${t}</option>`).join("")}</select>
@@ -636,23 +736,27 @@
       <div class="kv card"><div>Listed date</div><div>${c.date ? fmtDate(c.date) : "undated"}</div>
       ${cl && cl.actual_date ? `<div>Date on document</div><div><b>${fmtDate(cl.actual_date)}</b> ${cl.actual_date !== c.date ? chip("differs from listing", "warn") : ""}</div>` : ""}
       ${cl && cl.actual_no ? `<div>Number</div><div class="mono">${esc(cl.actual_no)}</div>` : ""}
-      <div>Division</div><div>${esc(c.division || "")}</div><div>PDF</div><div><a href="${esc(c.pdf)}" target="_blank" rel="noopener">${esc(c.pdf.split("/").pop())}</a> (official EPFO site)</div></div>
-      ${cl ? `<div class="card"><h3>Summary ${statusChip(cl.review)}</h3><p>${esc(cl.summary)}</p><table>${cl.links.map((e) => `<tr><td>${chip(e.rel.replace(/_/g, " "), "info")}</td><td>${refLink(e.target)}</td><td class="small">${esc(e.locator || "")}</td></tr>`).join("")}</table></div>` : `<div class="card"><p class="muted">Not yet read. Suggested provisions from title keywords (unreviewed):</p>${c.suggested_links.map((t) => refLink(t)).join("<br>") || "none"}</div>`}`;
+      <div>Division</div><div>${esc(c.division || "")}</div><div>PDF</div><div>${c.pdf && c.pdf !== "false" ? `<a href="${esc(c.pdf)}" target="_blank" rel="noopener">${esc(c.pdf.split("/").pop())}</a> (official EPFO site)` : `<span class="muted">EPFO's listing gives no PDF for this entry</span>`}</div><div id="arch-link" style="display:contents"></div></div>
+      ${cl ? `<div class="card"><h3>Summary ${statusChip(cl.review)}</h3><p>${esc(cl.summary)}</p><table>${cl.links.map((e) => `<tr><td>${chip(e.rel.replace(/_/g, " "), "info")}</td><td>${refLink(e.target)}</td><td class="small">${esc(e.locator || "")}</td></tr>`).join("")}</table></div>` : `<div class="card" id="circ-read"><p class="muted">Not yet read. Suggested provisions from title keywords (unreviewed):</p>${c.suggested_links.map((t) => refLink(t)).join("<br>") || "none"}</div>`}`;
+    // internal build: the same circular in the archive index (division, provisions, Board meetings)
+    if (NL.circKit) NL.circKit().then(({ C, provLink }) => { const o = C.byWeb[id], el = document.getElementById("arch-link"); if (o && el) el.innerHTML = `<div>In the archive</div><div><a href="#/circs/d/${esc(o.id)}">Open in the circulars index</a> <span class="small muted">division, provisions cited, Board meetings named</span></div>`;
+      const rd = document.getElementById("circ-read");
+      if (o && rd) rd.innerHTML = `<h3>Read from the archive copy <span class="chip">machine-read</span></h3>${o.law.length ? `<p class="small">Provisions cited in the text: ${o.law.map(([p, n]) => provLink(p) + (n > 1 ? ` <span class="muted">×${n}</span>` : "")).join(" · ")}</p>` : `<p class="small muted">The text cites no provision of the Act or the Schemes by number.</p>`}${o.meets.length ? `<p class="small">Board meetings named: ${o.meets.map((m) => `<a href="#/brain/m/${esc(m)}">${esc(m)}</a>`).join(", ")}</p>` : ""}<p class="small"><a href="#/circs/d/${esc(o.id)}">Full record in the circulars index →</a></p>`; }).catch(() => {});
   };
 
   // ------------------------------------------------------------------ conflicts
   function conflictCard(c) {
-    return `<div class="card"><div class="row"><span class="sev ${c.severity}">${{ high: "High", medium: "Medium", low: "Low" }[c.severity]}</span> ${chip(c.type.replace(/_/g, " "), "info")} ${statusChip(c.status)}<span class="spacer"></span>${c.engine ? `<a href="#/calc/${c.engine.scope}?conf=${c.id}">Try in calculator →</a>` : ""}</div>
+    return `<div class="card"><div class="row"><span class="sev ${c.severity}">${{ high: "High", medium: "Medium", low: "Low" }[c.severity]}</span> ${chip(TRACK[trackOf(c.type)], trackOf(c.type) === "risk" ? "warn" : "info")} ${chip(typeLabel(c.type))} ${statusChip(c.status)}<span class="spacer"></span>${c.engine ? `<a href="#/calc/${c.engine.scope}?conf=${c.id}">Try in calculator →</a>` : ""}</div>
       <h3><a href="#/conflict/${c.id}">${esc(c.title)}</a></h3><div class="small">${esc(c.statement)}</div>
       <div class="small" style="margin-top:6px">Evidence: ${c.evidence.map((e) => refLink(e.ref, true) + (e.locator ? ` <span class="muted">(${esc(e.locator)})</span>` : "")).join(" · ")}</div></div>`;
   }
   routes.conflicts = function () {
     const types = [...new Set(M.conflicts.map((c) => c.type))];
-    $main.innerHTML = `<h1>Conflicts, gaps and divergences</h1><p class="sub">Each entry is a claim with evidence, a type and a review status. "Suspected" entries were found during this build and need human confirmation before anything is said outside the organisation.</p>
+    $main.innerHTML = `<h1>Clarifications register</h1><p class="sub">Two tracks: <b>drafting &amp; implementation clarifications</b> (a figure, cross-reference or Table in the notified text that needs a corrigendum or a settled reading) and <b>pre-audit / litigation risk checks</b> (points where courts or source records differ, worth settling before an audit or a case raises them). Each entry is a claim with evidence, a type and a review status. "Suspected" entries were found during this build and need human confirmation before anything is said outside the organisation.</p>
       <div class="grid g2"><div class="chart-card" id="cmx"></div><div class="chart-card" id="cst"></div></div>
-      <div class="row"><select id="ty"><option value="">All types</option>${types.map((t) => `<option>${t}</option>`).join("")}</select><select id="sv"><option value="">All severities</option><option>high</option><option>medium</option><option>low</option></select></div><div id="list"></div>`;
+      <div class="row"><select id="ty"><option value="">All types</option>${types.map((t) => `<option value="${t}">${esc(typeLabel(t))}</option>`).join("")}</select><select id="sv"><option value="">All severities</option><option>high</option><option>medium</option><option>low</option></select></div><div id="list"></div>`;
     Viz.heatmap(document.getElementById("cmx"), types, ["high", "medium", "low"], (t, sv) => M.conflicts.filter((c) => c.type === t && c.severity === sv).length, {
-      title: "Findings by type and severity (click a cell to filter)", rowLabel: (t) => t.replace(/_/g, " "), colLabel: (c) => c, cellW: 58, cellH: 26, padL: 160, padT: 40, unit: "findings", key: (t, sv) => t + "|" + sv,
+      title: "Findings by type and severity (click a cell to filter)", rowLabel: (t) => typeLabel(t), colLabel: (c) => c, cellW: 58, cellH: 26, padL: 200, padT: 40, unit: "findings", key: (t, sv) => t + "|" + sv,
       onClick: (k) => { const [t, sv] = k.split("|"); document.getElementById("ty").value = t; document.getElementById("sv").value = sv; draw(); } });
     const st = ["confirmed", "suspected", "resolved", "rejected"].map((x, i) => ({ label: x, value: M.conflicts.filter((c) => c.status === x).length, color: Viz.SERIES[i], display: String(M.conflicts.filter((c) => c.status === x).length) })).filter((x) => x.value);
     Viz.segmented(document.getElementById("cst"), st, { title: "Review status of the register" });
@@ -662,12 +766,12 @@
   };
   routes.conflict = function (id) {
     const c = CONF[id];
-    $main.innerHTML = `<div class="small muted"><a href="#/conflicts">Conflicts &amp; gaps</a></div><h1>${esc(c.title)}</h1>` + conflictCard(c) +
+    $main.innerHTML = `<div class="small muted"><a href="#/conflicts">Clarifications register</a></div><h1>${esc(c.title)}</h1>` + conflictCard(c) +
       (c.question_for_policy ? `<div class="callout"><b>Question for policy:</b> ${esc(c.question_for_policy)}</div>` : "") + (c.next_step ? `<div class="callout"><b>Next step:</b> ${esc(c.next_step)}</div>` : "") +
       (c.engine ? `<div class="card small">Engine toggle <span class="mono">${esc(c.engine.toggle)}</span>: ${c.engine.values.map((v) => chip(v)).join("")}</div>` : "");
   };
 
-  // ================= Fault lines: interactive findings explorer =================
+  // ================= Clarifications explorer (route #/findings; formerly "Fault lines") =================
   const FEEDBACK_REPO = "arjunthukral91/nidhi-lex-preview";
   const SEV = { high: { label: "High", icon: "!", col: "var(--critical)" }, medium: { label: "Medium", icon: "▲", col: "var(--serious)" }, low: { label: "Low", icon: "•", col: "var(--warning)" } };
   const METHODS = {
@@ -711,13 +815,13 @@
     const count = (s) => F.filter((c) => c.severity === s).length;
     $main.innerHTML = `
       <header class="w-head">
-        <div class="w-kicker">Fault lines</div>
-        <h1 class="w-title">${F.length} places where the EPF law pulls against itself</h1>
-        <p class="w-sub">A fault line is where two layers of law do not fit: a Scheme that hard-codes a number a notification has since changed, a Table that leaves a month uncovered, two High Courts that disagree. Each row below shows which layers a fault cuts across. Pick one to open its case file. Where the engine can compute both readings, you can see what is at stake.</p>
+        <div class="w-kicker">Drafting &amp; implementation clarifications · Pre-audit / litigation risk checks</div>
+        <h1 class="w-title">${F.length} points to settle in the transition to the Code</h1>
+        <p class="w-sub">Each entry is a point where two layers of law need to be read together: a Scheme that carries a number a notification has since revised, a Table that leaves a month unstated, two High Courts that read a provision differently. Settling them by corrigendum, clarification or worked example ahead of claim waves and audits keeps practice uniform. Each row below shows which layers an entry involves. Pick one to open its case file. Where the engine can compute both readings, you can see what is at stake.</p>
         <div class="fl-filters">
           <div class="seg" id="f-sev"><button data-v="" class="on">All <b>${F.length}</b></button>${["high", "medium", "low"].map((s) => `<button data-v="${s}"><span class="sevdot" style="background:${SEV[s].col}">${SEV[s].icon}</span>${SEV[s].label} <b>${count(s)}</b></button>`).join("")}</div>
           <div class="seg" id="f-status"><button data-v="" class="on">Any status</button><button data-v="confirmed">Confirmed <b>${F.filter((c) => c.status === "confirmed").length}</b></button><button data-v="suspected">Suspected <b>${F.filter((c) => c.status === "suspected").length}</b></button></div>
-          <select id="f-type" aria-label="Type"><option value="">All types</option>${types.map((t) => `<option value="${t}">${t.replace(/_/g, " ")}</option>`).join("")}</select>
+          <select id="f-type" aria-label="Type"><option value="">All types</option>${types.map((t) => `<option value="${t}">${esc(typeLabel(t))}</option>`).join("")}</select>
           <select id="f-method" aria-label="How found"><option value="">Any method</option>${Object.entries(METHODS).map(([k, m]) => `<option value="${k}">${m.label} (${F.filter((c) => (c.found_by || []).includes(k)).length})</option>`).join("")}</select>
           <a class="fb-btn" target="_blank" rel="noopener" href="${feedbackUrl(null)}">Give general feedback ↗</a>
         </div>
@@ -726,7 +830,7 @@
         <div class="fl-map chart-card" id="flmap"></div>
         <article class="casefile" id="case"></article>
       </div>
-      <p class="small muted" style="margin-top:10px">The full register, with filters and the type × severity matrix, is on <a href="#/conflicts">Conflicts &amp; gaps</a>. "Suspected" findings were found during this build and await review.</p>`;
+      <p class="small muted" style="margin-top:10px">The full register, with filters and the type × severity matrix, is on the <a href="#/conflicts">Clarifications register</a>. "Suspected" findings were found during this build and await review.</p>`;
 
     const visible = () => F.filter((c) => (!st.sev || c.severity === st.sev) && (!st.type || c.type === st.type) && (!st.status || c.status === st.status) && (!st.method || (c.found_by || []).includes(st.method)));
     const seg = (elId, key) => document.querySelectorAll(`#${elId} button`).forEach((b) => (b.onclick = () => {
@@ -755,7 +859,7 @@
         }).join("");
         return `<div class="fm-row fm-item${on ? " on" : ""}" data-id="${c.id}" tabindex="0" role="button" aria-pressed="${on}"><div class="fm-t"><span class="fm-sev" style="background:${SEV[c.severity].col}">${SEV[c.severity].icon}</span><span>${esc(c.title)}</span></div><div class="fm-cells">${crack}${cells}</div></div>`;
       }).join("");
-      el.innerHTML = `<div class="fl-maph"><b>Where each fault runs</b><span class="small muted">One row per finding. A crack joins the layers of law it involves; a number shows several pieces of evidence in one layer. Tap a row to open it.</span></div><div class="fm" style="--n:${N}">${head}${rows}</div>`;
+      el.innerHTML = `<div class="fl-maph"><b>Which layers each point involves</b><span class="small muted">One row per finding. A line joins the layers of law it involves; a number shows several pieces of evidence in one layer. Tap a row to open it.</span></div><div class="fm" style="--n:${N}">${head}${rows}</div>`;
       Viz.bindTips(el);
       el.querySelectorAll(".fm-item").forEach((g) => { g.onclick = () => select(g.dataset.id); g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(g.dataset.id); } }; });
     }
@@ -766,7 +870,7 @@
       const c = CONF[cur], i = V.findIndex((x) => x.id === cur), S = c.engine && STAKES[c.engine.toggle];
       const layers = [...new Set(c.evidence.map((e) => colOf(e.ref)))].map((k) => FL_COLS.find((x) => x.k === k).label);
       el.innerHTML = `
-        <div class="cf-top"><button class="nav-b" id="cprev" aria-label="Previous finding" ${i <= 0 ? "disabled" : ""}>‹</button><span class="small muted">${i + 1} of ${V.length}</span><button class="nav-b" id="cnext" aria-label="Next finding" ${i >= V.length - 1 ? "disabled" : ""}>›</button><span class="spacer"></span><span class="sev ${c.severity}">${SEV[c.severity].label}</span>${chip(c.type.replace(/_/g, " "), "info")} ${statusChip(c.status)}</div>
+        <div class="cf-top"><button class="nav-b" id="cprev" aria-label="Previous finding" ${i <= 0 ? "disabled" : ""}>‹</button><span class="small muted">${i + 1} of ${V.length}</span><button class="nav-b" id="cnext" aria-label="Next finding" ${i >= V.length - 1 ? "disabled" : ""}>›</button><span class="spacer"></span><span class="sev ${c.severity}">${SEV[c.severity].label}</span>${chip(TRACK[trackOf(c.type)], trackOf(c.type) === "risk" ? "warn" : "info")} ${chip(typeLabel(c.type))} ${statusChip(c.status)}</div>
         <h2 class="cf-title">${esc(c.title)}</h2>
         <div class="cf-cuts">Cuts across: ${layers.map((l) => `<span class="cut">${esc(l)}</span>`).join('<span class="crack">⚡</span>')}</div>
         <p class="cf-stmt">${esc(c.statement)}</p>
@@ -1029,7 +1133,7 @@
 
   // ------------------------------------------------------------------ graph explorer (2D force layout on canvas)
   routes.graph = function () {
-    $main.innerHTML = `<h1>Provision network</h1><p class="sub">Every provision of the eight instruments on one ring, with cross-references read from the Akoma Ntoso &lt;ref&gt; elements, old → new mappings, judgments, conflicts and Catala scopes. Hover to light up connections; click to pin, click again to open.</p>
+    $main.innerHTML = `<h1>Provision network</h1><p class="sub">Every provision of the eight instruments on one ring, with cross-references read from the Akoma Ntoso &lt;ref&gt; elements, old → new mappings, judgments, clarifications and Catala scopes. Hover to light up connections; click to pin, click again to open.</p>
       <div class="row small" style="margin-bottom:8px"><button class="chip on" id="gm-w">Radial wiring</button><button class="chip" id="gm-f">Force layout (with circulars)</button></div>
       <div id="gwrap"></div>`;
     const wiring = () => {
@@ -1110,7 +1214,7 @@
         <div class="layer l-text"><span class="lk">Law covered</span><b>${nProv}</b> provisions<br><span>8 instruments, 1952 to 2026; ${st.amendment_events} amendments traced</span></div>
         <div class="layer l-link"><span class="lk">Connections</span><b>${xr + lin}</b> links<br><span>${xr} cross-references, ${lin} old → new mappings</span></div>
         <div class="layer l-rule"><span class="lk">Interpretation</span><b>${M.cases.length}</b> judgments<br><span>${st.circulars.toLocaleString("en-IN")} EPFO circulars indexed, ${st.circulars_read} read in depth</span></div>
-        <div class="layer l-find"><span class="lk">Findings</span><b>${F.length}</b> fault lines<br><span>${F.filter((c) => c.severity === "high").length} high severity, ${F.filter((c) => c.status === "confirmed").length} confirmed by review</span></div>
+        <div class="layer l-find"><span class="lk">Findings</span><b>${F.length}</b> clarifications<br><span>${F.filter((c) => c.severity === "high").length} high severity, ${F.filter((c) => c.status === "confirmed").length} confirmed by review</span></div>
       </div>
       <div class="grid g2">
         <div class="card"><h3>What it covers</h3>
@@ -1120,7 +1224,7 @@
           <li><b>Trace a rule</b> from the 1952 Act to the Code and the 2026 Schemes, and see what was dropped on the way.</li>
           <li><b>See the knock-on effects</b> of a change: the network shows every provision that leans on a definition such as s.2(88) "wages".</li>
           <li><b>Put a number on an ambiguity</b>: where the text can be read two ways, both readings are computed for the same member, in rupees.</li>
-          <li><b>Find where the law pulls against itself</b>, with the evidence and the question that needs a decision.</li></ul></div>
+          <li><b>List the points to clarify</b> before claim waves and audits, with the evidence and the question that needs a decision.</li></ul></div>
       </div>
       <div class="card"><h3>How the contradictions are found</h3>
         <p>Machines flag, people decide. The law is turned into data first, so that checks a reviewer would never have time to do by hand can run over every clause on every build. Each finding records how it was found:</p>
@@ -1144,7 +1248,7 @@
       <div class="card"><h3>Three layers</h3><ul>
         <li><b>Akoma Ntoso 3.0</b> (OASIS LegalDocML) for text and structure. Every instrument is generated as <span class="mono">akn/&lt;id&gt;.xml</span> with FRBR identifiers, a lifecycle, and passive modifications (the amendment lineage). Each file is validated against the official schema on every build.</li>
         <li><b>Executable rules.</b> Python reference engine (<span class="mono">engine/py/ssrules.py</span>), a browser port (<span class="mono">engine/js/ssrules.js</span>) checked by a parity test, and a Catala literate specification (<span class="mono">catala/</span>) compiled in CI.</li>
-        <li><b>Knowledge graph.</b> Curated YAML (<span class="mono">knowledge/</span>) for judgments, circular links, the crosswalk, conflicts and parameters. Each claim carries a review status and cites its source.</li></ul></div>
+        <li><b>Knowledge graph.</b> Curated YAML (<span class="mono">knowledge/</span>) for judgments, circular links, the crosswalk, clarifications and parameters. Each claim carries a review status and cites its source.</li></ul></div>
       <div class="card"><h3>What this is not</h3><ul>
         <li>Not an official text. Gazette notifications and authenticated copies prevail.</li>
         <li>Not an assessment, order or legal advice. The calculator shows a reading of the rules, with its assumptions exposed as toggles.</li>
@@ -1175,5 +1279,7 @@
   let theme = "auto"; try { theme = localStorage.getItem("nl-theme") || "auto"; } catch (e) {}
   applyTheme(theme);
   themeBtn.addEventListener("click", () => { theme = { auto: "light", light: "dark", dark: "auto" }[theme]; try { localStorage.setItem("nl-theme", theme); } catch (e) {} applyTheme(theme); route(); });
-  route();
+  // page modules (js/finance.js) register their routes through this hook; first render once every script has run
+  window.NL = { routes, esc, chip, statusChip, refLink, fmtDate, main: $main, SRC, M };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", route); else route();
 })();

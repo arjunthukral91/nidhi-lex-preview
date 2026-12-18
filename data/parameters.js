@@ -4,15 +4,51 @@ window.SS_PARAMS = {
   "unit": "INR per month",
   "segments": [
    {
+    "from": "1952-11-01",
+    "value": 300,
+    "authority": "ar_2005_06 (p.22, table of wage limits under para 2(f); notification not yet sourced)",
+    "status": "to_verify"
+   },
+   {
+    "from": "1957-06-01",
+    "value": 500,
+    "authority": "ar_2005_06 (p.22; notification not yet sourced)",
+    "status": "to_verify"
+   },
+   {
+    "from": "1962-12-31",
+    "value": 1000,
+    "authority": "ar_2005_06 (p.22; notification not yet sourced)",
+    "status": "to_verify"
+   },
+   {
+    "from": "1976-12-11",
+    "value": 1600,
+    "authority": "ar_2005_06 (p.22; notification not yet sourced)",
+    "status": "to_verify"
+   },
+   {
+    "from": "1985-09-01",
+    "value": 2500,
+    "authority": "ar_2005_06 (p.22; notification not yet sourced)",
+    "status": "to_verify"
+   },
+   {
+    "from": "1990-11-01",
+    "value": 3500,
+    "authority": "ar_2005_06 (p.22; notification not yet sourced)",
+    "status": "to_verify"
+   },
+   {
     "from": "1994-10-01",
     "value": 5000,
-    "authority": "epf_scheme_1952__para_2 (cl. (f); pre-2001 ceiling, notification not yet sourced)",
+    "authority": "epf_scheme_1952__para_2 (cl. (f); pre-2001 ceiling, notification not yet sourced; date and amount confirmed by ar_2005_06 p.22)",
     "status": "to_verify"
    },
    {
     "from": "2001-06-01",
     "value": 6500,
-    "authority": "epf_scheme_1952__para_2 (cl. (f); 2001 notification not yet sourced)",
+    "authority": "epf_scheme_1952__para_2 (cl. (f); 2001 notification not yet sourced; date and amount confirmed by ar_2005_06 p.22)",
     "status": "to_verify"
    },
    {
@@ -252,10 +288,25 @@ window.SS_PARAMS = {
   "unit": "INR",
   "segments": [
    {
-    "from": "2021-04-28",
+    "from": "2018-02-15",
     "value": 250000,
-    "authority": "edli_1976__para_22 (GSR 299(E) 2021?)",
-    "status": "to_verify"
+    "authority": "edli_1976__para_22",
+    "status": "verified",
+    "note": "G.S.R. 170(E) dt 15.02.2018 (HO circular EDLI/Actuarial/18(3) dt 21.02.2018): first proviso to para 22(3)(i), in force for two years - the two-year pilot the CBT set on 12.04.2017"
+   },
+   {
+    "from": "2020-02-15",
+    "value": 250000,
+    "authority": "edli_1976__para_22",
+    "status": "verified",
+    "note": "The 2018 minimum lapsed on 15.02.2020 and was restored with effect from that date by G.S.R. 299(E) dt 28.04.2021 (HO e-file 27058 dt 29.04.2021); for about 14 months no minimum was in force"
+   },
+   {
+    "from": "2024-04-28",
+    "value": 250000,
+    "authority": "edli_1976__para_22",
+    "status": "to_verify",
+    "note": "G.S.R. 299(E) ran for three years and lapsed on 27.04.2024; a Gazette notification of 19.11.2024 renewed it (236th CBT minutes, item 29; agenda asked for effect from 28.04.2024). Number and effective date of the 2024 notification not yet seen"
    },
    {
     "from": "2026-06-29",
@@ -270,10 +321,25 @@ window.SS_PARAMS = {
   "unit": "INR",
   "segments": [
    {
+    "from": "2018-02-15",
+    "value": 600000,
+    "authority": "edli_1976__para_22",
+    "status": "verified",
+    "note": "Rs 6 lakh from 24.05.2016 (G.S.R. 543(E)); second proviso to para 22(3)(i) as re-enacted by G.S.R. 170(E) dt 15.02.2018"
+   },
+   {
     "from": "2021-04-28",
     "value": 700000,
     "authority": "edli_1976__para_22",
-    "status": "to_verify"
+    "status": "verified",
+    "note": "G.S.R. 299(E) dt 28.04.2021, in force for three years"
+   },
+   {
+    "from": "2024-04-28",
+    "value": 700000,
+    "authority": "edli_1976__para_22",
+    "status": "to_verify",
+    "note": "Renewed by a Gazette notification of 19.11.2024 after lapsing on 27.04.2024 (236th CBT minutes, item 29); text not yet seen"
    },
    {
     "from": "2026-06-29",
@@ -288,10 +354,18 @@ window.SS_PARAMS = {
   "unit": "INR",
   "segments": [
    {
+    "from": "2018-02-15",
+    "value": 150000,
+    "authority": "edli_1976__para_22",
+    "status": "verified",
+    "note": "G.S.R. 170(E) dt 15.02.2018: 50% of average balance subject to a ceiling of Rs 1,50,000"
+   },
+   {
     "from": "2021-04-28",
     "value": 175000,
     "authority": "edli_1976__para_22",
-    "status": "to_verify"
+    "status": "verified",
+    "note": "G.S.R. 299(E) dt 28.04.2021 (236th CBT agenda p.1200: 50% of balance, max Rs 1,75,000)"
    },
    {
     "from": "2026-06-29",
@@ -306,9 +380,17 @@ window.SS_PARAMS = {
   "segments": [
    {
     "from": "2018-02-15",
+    "value": 30,
+    "authority": "edli_1976__para_22",
+    "status": "verified",
+    "note": "G.S.R. 170(E) dt 15.02.2018: average monthly wages multiplied by thirty"
+   },
+   {
+    "from": "2021-04-28",
     "value": 35,
     "authority": "edli_1976__para_22",
-    "status": "to_verify"
+    "status": "verified",
+    "note": "G.S.R. 299(E) dt 28.04.2021: salary multiple 35 (HO e-file 27058 dt 29.04.2021)"
    },
    {
     "from": "2026-06-29",
@@ -332,8 +414,16 @@ window.SS_PARAMS = {
    {
     "from": "2014-09-01",
     "value": 1000,
-    "authority": "eps_1995__para_12 (minimum Rs 1,000 with GoI budgetary support)",
-    "status": "to_verify"
+    "authority": "eps_1995__para_12",
+    "status": "verified",
+    "note": "G.S.R. 593(E) dt 19.08.2014, sub-para (7A) 'for the financial year 2014-15' (HO circular Actuarial/18(2)2008 Vol.III, Aug 2014)"
+   },
+   {
+    "from": "2015-04-01",
+    "value": 1000,
+    "authority": "eps_1995__para_12",
+    "status": "verified",
+    "note": "Paid from April 2015 on MoLE letter R-15025/3/2007-SS.II dt 30.04.2015; the 2014-15 limit was removed from para 12 only by G.S.R. 603(E) dt 16.06.2016, which also made the minimum subject to commutation / return-of-capital deductions"
    },
    {
     "from": "2026-06-29",
